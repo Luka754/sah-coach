@@ -36,7 +36,7 @@ Vanilla JS, no framework. `index.html` loads one module, `js/app.js`, and the si
 
 All state lives in the browser's localStorage. Use `loadJson`/`saveJson` from `js/storage.js`; when the quota is hit, `saveJson` evicts the oldest analyses and never progress. Keys: `analiza:v1:<game URL or PGN hash>` (cached evals, capped at 150), `trener:v1`, `trener-dnevnik:v1`, `practice:v1`, `napake:v1` (capped at 200), `napredek:v1` (game summaries, capped at 100), `dnevi:v1`, `danes:v1` (steps finished today), `robot:v1`, `explorer:v1`, `explorer-cache:v1`, plus plain strings `chesscom-user`, `lichess-token`, `jezik`, `zvok` and `sah-coach-schema`.
 
-To change the shape of stored data, append a function to `MIGRATIONS` in `storage.js`. Migrations run when that module is evaluated, so any module reading localStorage at import time must import it. `trener:v1` is keyed by `<opening id>:<line id>`, so never rename those ids; order doesn't matter. `exportData`/`importData` use a key whitelist: add new progress or settings keys there, never `lichess-token`. Imported values reach `innerHTML`, so keep the character check.
+To change the shape of stored data, append a function to `MIGRATIONS` in `storage.js`. Migrations run when that module is evaluated, so any module reading localStorage at import time must import it. `trener:v1` is keyed by `<opening id>:<line id>`, so never rename those ids; order doesn't matter. `exportData`/`importData` use a key whitelist: add new progress or settings keys there, never `lichess-token`. Imported values reach `innerHTML`, so keep the character check. `index.html` has a Content-Security-Policy: no inline scripts, and a new external API must be added to `connect-src`.
 
 ## Conventions
 

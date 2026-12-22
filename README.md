@@ -8,6 +8,7 @@ Tvoja osebna stran za učenje šaha.
 
 ## Analiza
 - Vpiši uporabniško ime s Chess.com in klikni **Naloži**. Prikažejo se partije zadnjih treh mesecev.
+- **Tvoj rating** se prebere iz zadnjih partij (najprej rapid), lahko pa ga vpišeš sam. Uporabljata ga izbira nasprotnikovih potez po ratingu in predlagana stopnja robota. Prazno polje spet pomeni rating s Chess.com.
 - Klikni partijo in nato **Analiziraj partijo**. Stockfish oceni vsako potezo:
   - ‼ brilliant (pravilna žrtev), ! great (edina dobra poteza), ★ best, ≡ book (znana poteza iz naših otvoritev), ?! inaccuracy, ? mistake, ?? blunder
   - zelena puščica pokaže, kaj bi bilo boljše

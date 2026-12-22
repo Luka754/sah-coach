@@ -115,7 +115,7 @@ export function usage(store = localStorage) {
 
 // ---------- izvoz in uvoz ----------
 // Analize in Lichess poteze se dajo dobiti znova, Lichess token pa je skrivnost, zato jih v datoteki ni.
-const EXPORT_KEYS = ["trener:v1", "trener-dnevnik:v1", "practice:v1", "robot:v1", "explorer:v1", "napake:v1", "napredek:v1", "dnevi:v1"]
+const EXPORT_KEYS = ["trener:v1", "trener-dnevnik:v1", "practice:v1", "robot:v1", "explorer:v1", "napake:v1", "napredek:v1", "dnevi:v1", "rating:v1"]
 const EXPORT_STRINGS = ["chesscom-user", "jezik", "zvok"]
 
 export function exportData(store = localStorage) {
@@ -133,7 +133,7 @@ export function importData(text, store = localStorage) {
   for (const k of all) {
     const v = f.data[k]
     if (v === undefined) continue
-    if (typeof v !== "string" || (EXPORT_KEYS.includes(k) ? !isSafe(v) : /[<>"&]/.test(v))) return "format"
+    if (typeof v !== "string" || (EXPORT_KEYS.includes(k) ? !isSafe(v, k === "dnevi:v1") : /[<>"&]/.test(v))) return "format"
   }
   const before = all.map((k) => [k, store.getItem(k)])
   const put = (k, v) => (v == null ? store.removeItem(k) : store.setItem(k, v))
@@ -149,10 +149,10 @@ export function importData(text, store = localStorage) {
   }
 }
 
-// Predmet brez znakov, s katerimi bi tuja datoteka lahko v stran vrinila HTML.
-function isSafe(json) {
+// Predmet (dnevi so seznam) brez znakov, s katerimi bi tuja datoteka lahko v stran vrinila HTML.
+function isSafe(json, list) {
   const v = parse(json)
-  if (!v || typeof v !== "object" || Array.isArray(v)) return false
+  if (!v || typeof v !== "object" || Array.isArray(v) !== list) return false
   const ok = (x) => typeof x === "string" ? !/[<>"&]/.test(x)
     : !x || typeof x !== "object" || Object.entries(x).every(([k, y]) => ok(k) && ok(y))
   return ok(v)

@@ -280,8 +280,8 @@ function renderSettings() {
 function renderRating() {
   const i = explorerInfo()
   const rr = i.rating
-    ? `<b>${i.rating.rating}</b> <span class="muted">(${t("zadnja {0} partija na Chess.com", esc(i.rating.timeClass))})</span>`
-    : `<span class="muted">${t("neznan – v zavihku Analiza vpiši Chess.com ime")}</span>`
+    ? `<b>${i.rating.rating}</b> <span class="muted">(${i.rating.timeClass ? t("zadnja {0} partija na Chess.com", esc(i.rating.timeClass)) : t("vpisal si ga sam")})</span>`
+    : `<span class="muted">${t("neznan – vpiši ga v zavihku Analiza")}</span>`
   let how
   if (settings.opp === "engine") how = t("Nasprotnik je Stockfish in vedno igra najboljšo potezo.")
   else if (settings.opp === "rep") how = t("Nasprotnik igra poteze iz tvojega repertoarja (naključno med variantami). Ko repertoire zmanjka, igra kot igralci na tvojem ratingu.")

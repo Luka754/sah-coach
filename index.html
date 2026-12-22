@@ -3,6 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- Zaščita pred vrinjeno kodo: skripte samo s te strani, povezave samo do Chess.com in Lichess. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://api.chess.com https://explorer.lichess.ovh; object-src 'none'; base-uri 'none'; form-action 'self'">
+  <meta name="referrer" content="no-referrer">
   <title>Šah coach</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>♞</text></svg>">
   <link rel="stylesheet" href="lib/cm-chessboard/assets/chessboard.css">
@@ -32,9 +35,7 @@
     Stran si odprl neposredno kot datoteko, zato motor ne more delovati.
     Zapri jo in dvoklikni <b>zazeni.bat</b> v mapi projekta.
   </div>
-  <script>
-    if (location.protocol === "file:") document.getElementById("file-warning").hidden = false
-  </script>
+  <script src="js/file-warning.js"></script>
 
   <div id="guide" class="guide" hidden></div>
 
@@ -54,6 +55,8 @@
         <input id="username" placeholder="Uporabniško ime na Chess.com" autocomplete="off" required>
         <button type="submit" class="btn primary">Naloži</button>
       </form>
+      <label class="rating-row"><span>Tvoj rating</span><input id="rating" type="number" min="100" max="3500" step="1" inputmode="numeric"></label>
+      <p id="rating-note" class="muted small"></p>
       <div class="filters" id="filters">
         <button class="chip active" data-tc="all">Vse</button>
         <button class="chip" data-tc="rapid">Rapid</button>

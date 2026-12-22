@@ -71,6 +71,15 @@ test("izvoz in uvoz preneseta napredek, brez tokena in analiz", () => {
   assert.ok(hasAnalysis("y", b))
 })
 
+test("izvožen niz dni se da uvoziti, HTML v njem pa ne", () => {
+  const a = new FakeStorage(), b = new FakeStorage(), days = '["2026-01-30","2026-01-31"]'
+  a.setItem("dnevi:v1", days)
+  assert.equal(importData(exportData(a), b), null)
+  assert.equal(b.getItem("dnevi:v1"), days)
+  a.setItem("dnevi:v1", '["<img src=x>"]')
+  assert.equal(importData(exportData(a), b), "format")
+})
+
 test("uvoz starejše sheme pretvori, neveljavne datoteke pa zavrne brez sprememb", () => {
   const s = new FakeStorage(), file = (schema, data) => JSON.stringify({ app: "sah-coach", schema, data })
   assert.equal(importData(file(1, { "trener:v1": '{"kid:6":{"box":1}}' }), s), null)

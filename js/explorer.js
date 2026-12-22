@@ -7,6 +7,7 @@ import { ApiError, apiErrorText, apiFetch } from "./api-errors.js"
 import { $, esc } from "./util.js"
 import { t } from "./i18n.js"
 import { loadJson, saveJson } from "./storage.js"
+import { myRating, ratingOrDefault, ratingFromGames, onRatingChange } from "./rating.js"
 
 const key4 = (fen) => fen.split(" ").slice(0, 4).join(" ")
 
@@ -19,13 +20,12 @@ let lcache = loadJson(CACHE, {})
 export function clearLichessCache() { lcache = {}; localStorage.removeItem(CACHE) }
 const token = () => localStorage.getItem("lichess-token") || ""
 
-// ---------- tvoj rating in rating skupina ----------
-let myRating = null      // { rating, timeClass } iz zadnjih partij
+// ---------- rating skupina ----------
 function lichessRange() {
   let b = cfg.bucket
   if (b === "auto") {
     // Lichess ratingi so na nižjih ravneh približno 200 točk višji kot na Chess.com.
-    const est = (myRating?.rating ?? 1200) + 200
+    const est = ratingOrDefault() + 200
     b = [...BUCKETS].reverse().find((x) => x <= est) ?? 0
   }
   b = +b
@@ -89,8 +89,7 @@ async function ownStats() {
         e[winner]++
       }
     }
-    const rated = games.find((g) => g.timeClass === "rapid") || games.find((g) => g.timeClass === "blitz") || games[0]
-    if (rated) myRating = { rating: rated.you.rating, timeClass: rated.timeClass }
+    ratingFromGames(user, games)
     own = { user, map, count: games.length }
     ownLoading = null
     return own
@@ -102,13 +101,13 @@ export async function getMoveStats(fen, userColor) { return getData(fen, userCol
 
 // Za razlago v vmesniku: od kod so podatki in kateri rating.
 export function explorerInfo() {
-  return { source: cfg.source, rating: myRating, range: lichessRange().label, hasToken: !!token() }
+  return { source: cfg.source, rating: myRating(), range: lichessRange().label, hasToken: !!token() }
 }
-export async function loadMyRating() { try { await ownStats() } catch {} return myRating }
+export async function loadMyRating() { if (!myRating()) try { await ownStats() } catch {} }
 
 async function getData(fen, userColor) {
   if (cfg.source === "lichess") {
-    if (!myRating && localStorage.getItem("chesscom-user")) ownStats().catch(() => {})   // za rating
+    if (!myRating() && localStorage.getItem("chesscom-user")) ownStats().catch(() => {})   // za rating
     return lichess(fen)
   }
   const o = await ownStats()
@@ -167,7 +166,7 @@ export async function renderExplorer(args) {
   const oppTurn = turn !== userColor
   const src = cfg.source === "lichess"
     ? `Lichess · rating ${lichessRange().label}`
-    : t("Tvoje partije") + (myRating ? " · " + t("tvoj rating {0}", myRating.rating) : "")
+    : t("Tvoje partije") + (myRating() ? " · " + t("tvoj rating {0}", myRating().rating) : "")
   const head = `<div class="ex-head">
       <span class="ex-title">${icon("chart")} Most played moves</span>
       <span class="muted small">${esc(src)}</span>
@@ -238,7 +237,7 @@ function settingsHtml() {
     </div>
     <label class="small">${t("Rating skupina (Lichess):")}
       <select data-ex="bucket">
-        <option value="auto" ${cfg.bucket === "auto" ? "selected" : ""}>${t("Samodejno")}${myRating ? ` (${t("tvoj {0} → {1}", myRating.rating, label)})` : ""}</option>
+        <option value="auto" ${cfg.bucket === "auto" ? "selected" : ""}>${t("Samodejno")}${myRating() ? ` (${t("tvoj {0} → {1}", myRating().rating, label)})` : ""}</option>
         ${BUCKETS.map((b) => `<option value="${b}" ${String(cfg.bucket) === String(b) ? "selected" : ""}>${b}+</option>`).join("")}
       </select>
     </label>
@@ -276,6 +275,7 @@ document.addEventListener("change", (e) => {
   saveCfg()
   rerender()
 })
+onRatingChange(rerender)
 function rerender() {
   for (const a of Object.values(lastArgs)) renderExplorer(a)
   onChange.forEach((f) => f())

@@ -350,6 +350,8 @@ button.cnt:hover { border-color: var(--sel-line); }
 .ex-settings label { display: flex; flex-direction: column; gap: 4px; }
 
 /* ---------- practice in robot ---------- */
+.rating-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; font-size: var(--fs-s); }
+.rating-row input { width: 6em; flex: none; }
 .rating-box { font-size: var(--fs-s); margin: 14px 0; }
 .rating-box p { margin: 6px 0 0; }
 .rep-box { margin-top: 12px; padding-left: 14px; border-left: 4px solid var(--link); }

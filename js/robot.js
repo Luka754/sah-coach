@@ -13,6 +13,7 @@ import { $, esc } from "./util.js"
 import { closeSide } from "./side-panels.js"
 import { t, lang } from "./i18n.js"
 import { loadJson, saveJson } from "./storage.js"
+import { myRating, nearest, onRatingChange } from "./rating.js"
 
 const STORE = "robot:v1"
 
@@ -32,7 +33,9 @@ export const LEVELS = [
 
 // ---------- shranjevanje ----------
 const store = loadJson(STORE, {})
-store.settings ??= { level: 3, color: "w" }
+store.settings ??= { color: "w" }   // level je zapisan šele, ko ga izbereš
+const suggested = () => (myRating() ? nearest(LEVELS.map((l) => +l.elo.replace(/\D/g, "")), myRating().rating) + 1 : null)
+const chosenLevel = () => store.settings.level ?? suggested() ?? 3
 store.stats ??= {}
 const save = () => saveJson(STORE, store)
 
@@ -84,7 +87,7 @@ function newGame() {
   st.thinking = false
   st.chess = new Chess()
   st.hint = null
-  st.game = { youColor, level: s.level, undos: 0, hints: 0, date: new Date().toISOString(), result: null, reason: "" }
+  st.game = { youColor, level: chosenLevel(), undos: 0, hints: 0, date: new Date().toISOString(), result: null, reason: "" }
   st.orientation = youColor
   getBot().newGame()
   closeSide("robot")
@@ -279,6 +282,7 @@ $("rb-end").addEventListener("click", (e) => {
 })
 
 // ---------- izris ----------
+onRatingChange(() => { if (board) renderSettings() })
 function renderAll(animate = false) {
   if (!board) return
   board.setOrientation(st.orientation === "w" ? COLOR.white : COLOR.black)
@@ -290,11 +294,11 @@ function renderAll(animate = false) {
 }
 
 function renderSettings() {
-  const s = store.settings
+  const s = store.settings, level = chosenLevel(), fit = suggested()
   $("rb-levels").innerHTML = LEVELS.map((l, i) =>
-    `<button class="lvl ${s.level === i + 1 ? "active" : ""}" data-level="${i + 1}" title="${esc(l.name)} (${l.elo})">${i + 1}</button>`).join("")
-  const l = LEVELS[s.level - 1]
-  $("rb-level-desc").innerHTML = `<b>${esc(l.name)}</b> <span class="muted">· ${t("približno {0} Elo", l.elo)}</span>`
+    `<button class="lvl ${level === i + 1 ? "active" : ""}" data-level="${i + 1}" title="${esc(l.name)} (${l.elo})">${i + 1}</button>`).join("")
+  const l = LEVELS[level - 1]
+  $("rb-level-desc").innerHTML = `<b>${esc(l.name)}</b> <span class="muted">· ${t("približno {0} Elo", l.elo)}</span>${fit && fit !== level ? `<br><span class="muted">${t("Tvojemu ratingu je najbližja stopnja {0}.", fit)}</span>` : ""}`
   document.querySelectorAll("#rb-colors .chip").forEach((c) => c.classList.toggle("active", c.dataset.color === s.color))
   renderStats()
 }

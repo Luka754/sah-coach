@@ -12,6 +12,7 @@ import { state } from "./state.js"
 import { board } from "./board.js"
 import { renderAll } from "./position.js"
 import { showView } from "./views.js"
+import { ratingFromGames } from "../rating.js"
 import { closeSide } from "../side-panels.js"
 
 const savedUser = localStorage.getItem("chesscom-user")
@@ -27,6 +28,7 @@ $("user-form").addEventListener("submit", async (e) => {
   try {
     const { games, failedMonths } = await fetchRecentGames(user)
     state.games = games
+    ratingFromGames(user, games)
     $("games-status").textContent = (state.games.length
       ? t("Zadnje partije ({0}). Klikni na partijo.", state.games.length)
       : t("V zadnjih treh mesecih ni partij."))

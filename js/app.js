@@ -17,6 +17,7 @@ import "./analiza/branches.js"
 import { setAnalysedHandler } from "./analiza/run.js"
 import "./analiza/export.js"
 import "./analiza/storage-panel.js"
+import "./analiza/rating-box.js"
 
 fillIcons()
 translatePage()
