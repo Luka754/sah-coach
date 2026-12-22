@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="sl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Šah coach</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>♞</text></svg>">
+  <link rel="stylesheet" href="lib/cm-chessboard/assets/chessboard.css">
+  <link rel="stylesheet" href="lib/cm-chessboard/assets/extensions/markers/markers.css">
+  <link rel="stylesheet" href="lib/cm-chessboard/assets/extensions/arrows/arrows.css">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <header class="top">
+    <div class="logo">♞ Šah coach</div>
+    <nav class="tabs">
+      <button class="tab active" data-tab="danes">Danes</button>
+      <button class="tab" data-tab="analiza">Analiza</button>
+      <button class="tab" data-tab="napake">Napake <span id="fx-count" class="tab-count" hidden></span></button>
+      <button class="tab" data-tab="otvoritve">Openings</button>
+      <button class="tab" data-tab="practice">Practice</button>
+      <button class="tab" data-tab="robot">Robot</button>
+    </nav>
+    <button id="sound" class="btn small-btn sound"></button>
+    <select id="lang" class="lang" title="Jezik">
+      <option value="sl">Slovenščina</option>
+      <option value="en">English</option>
+    </select>
+  </header>
+
+  <div id="file-warning" class="file-warning" hidden>
+    Stran si odprl neposredno kot datoteko, zato motor ne more delovati.
+    Zapri jo in dvoklikni <b>zazeni.bat</b> v mapi projekta.
+  </div>
+  <script>
+    if (location.protocol === "file:") document.getElementById("file-warning").hidden = false
+  </script>
+
+  <div id="guide" class="guide" hidden></div>
+
+  <main class="home view" id="view-danes">
+    <div id="td-tabs" class="an-tabs" role="tablist">
+      <button role="tab" data-td="danes" aria-controls="td-body">Danes</button>
+      <button role="tab" data-td="napredek" aria-controls="td-body">Moj napredek</button>
+    </div>
+    <div id="td-body" role="tabpanel"></div>
+  </main>
+
+  <main class="layout view" id="view-analiza" hidden>
+    <!-- LEVO: izbira partije -->
+    <details class="panel side" open>
+      <summary><h2>Tvoje partije</h2></summary>
+      <form id="user-form" class="row">
+        <input id="username" placeholder="Uporabniško ime na Chess.com" autocomplete="off" required>
+        <button type="submit" class="btn primary">Naloži</button>
+      </form>
+      <div class="filters" id="filters">
+        <button class="chip active" data-tc="all">Vse</button>
+        <button class="chip" data-tc="rapid">Rapid</button>
+        <button class="chip" data-tc="blitz">Blitz</button>
+        <button class="chip" data-tc="bullet">Bullet</button>
+        <button class="chip" data-tc="daily">Daily</button>
+      </div>
+      <div id="games-status" class="muted small"></div>
+      <ul id="games-list" class="games-list"></ul>
+
+      <details class="pgn-box">
+        <summary>…ali prilepi PGN</summary>
+        <textarea id="pgn-input" rows="6" placeholder="[Event &quot;...&quot;]&#10;1. e4 e5 2. Nf3 ..."></textarea>
+        <button id="pgn-load" class="btn">Naloži PGN</button>
+      </details>
+      <details class="pgn-box" id="storage-box">
+        <summary>Shranjeni podatki</summary>
+        <div id="storage-info"></div>
+      </details>
+    </details>
+
+    <!-- SREDINA: šahovnica -->
+    <section class="board-area">
+      <div class="players">
+        <div id="player-top" class="player"></div>
+      </div>
+      <div class="board-wrap">
+        <div class="evalbar" id="evalbar" title="Ocena pozicije">
+          <div class="evalbar-white" id="evalbar-white"></div>
+          <span class="evalbar-label" id="evalbar-label">0.0</span>
+        </div>
+        <div id="board" class="board"></div>
+      </div>
+      <div class="players">
+        <div id="player-bottom" class="player"></div>
+      </div>
+      <div class="controls">
+        <button class="btn icon" id="btn-first" title="Na začetek (Home)"><i data-ico="first"></i></button>
+        <button class="btn icon" id="btn-prev" title="Nazaj (←)"><i data-ico="prev"></i></button>
+        <button class="btn icon" id="btn-next" title="Naprej (→)"><i data-ico="next"></i></button>
+        <button class="btn icon" id="btn-last" title="Na konec (End)"><i data-ico="last"></i></button>
+        <button class="btn icon" id="btn-flip" title="Flip board (F)"><i data-ico="flip"></i></button>
+        <div class="toggles">
+          <label class="toggle"><input type="checkbox" id="live-toggle" checked> Live engine</label>
+          <label class="toggle"><input type="checkbox" id="show-best" checked> Puščice</label>
+        </div>
+      </div>
+      <div id="graph" class="graph" title="Klikni na graf za skok na potezo"></div>
+      <details id="live-box" class="live" hidden><summary>Motor v živo</summary><div id="live"></div></details>
+    </section>
+
+    <!-- DESNO: analiza -->
+    <section class="panel analysis-panel" id="analysis-panel">
+      <div class="game-head">
+        <div id="game-title" class="game-title">Izberi partijo na levi</div>
+        <div id="game-opening" class="muted small"></div>
+      </div>
+
+      <!-- pred analizo je tu, po njej ga views.js prestavi v pogled Več -->
+      <div id="analyse-slot">
+        <div id="analyse-box" class="analyse-box">
+          <div class="analyse-row">
+            <select id="depth" title="Globina analize">
+              <option value="12">Hitro</option>
+              <option value="16" selected>Normalno</option>
+              <option value="20">Natančno (počasneje)</option>
+            </select>
+            <button id="btn-analyse" class="btn primary" disabled>Analiziraj partijo</button>
+          </div>
+          <div class="progress" id="progress" hidden><div class="progress-bar" id="progress-bar"></div></div>
+          <div id="engine-status" class="muted small"></div>
+          <button id="btn-export" class="btn small-btn" title="Partija z ocenami, komentarji in vejami" disabled><i data-ico="download"></i> Izvozi PGN</button>
+        </div>
+      </div>
+
+      <div id="an-tabs" class="an-tabs" role="tablist" hidden>
+        <button role="tab" data-view="pregled" aria-controls="pane-pregled">Pregled</button>
+        <button role="tab" data-view="poteze" aria-controls="pane-poteze">Poteze</button>
+        <button role="tab" data-view="vec" aria-controls="pane-vec">Več</button>
+      </div>
+
+      <div id="pane-pregled" role="tabpanel" hidden></div>
+
+      <div id="pane-poteze" role="tabpanel">
+        <div id="move-info" class="move-info" hidden></div>
+        <div id="jumps" class="jump-row" hidden>
+          <button class="btn" data-jump="prev"><i data-ico="prev"></i> Prejšnja napaka</button>
+          <button class="btn" data-jump="next">Naslednja napaka <i data-ico="next"></i></button>
+        </div>
+        <div class="moves-wrap">
+          <table class="moves" id="moves"></table>
+        </div>
+      </div>
+
+      <div id="pane-vec" role="tabpanel" hidden>
+        <div id="details"></div>
+      </div>
+    </section>
+  </main>
+
+  <main class="layout view" id="view-napake" hidden>
+    <details class="panel side" open>
+      <summary><h2>Ponavljanje napak</h2></summary>
+      <div id="fx-side"></div>
+    </details>
+    <section class="board-area">
+      <div id="fx-banner" class="op-banner"></div>
+      <div id="fx-board" class="board"></div>
+    </section>
+    <section class="panel"><div id="fx-panel" class="move-info"></div></section>
+  </main>
+
+  <main class="layout op-layout view" id="view-otvoritve" hidden>
+    <details class="panel side" open>
+      <summary><h2>Tvoj repertoire</h2></summary>
+      <div class="daily" id="op-daily"></div>
+      <div id="op-filter" class="filters"></div>
+      <div id="op-list" class="op-list"></div>
+      <h2 class="mt">Lines</h2>
+      <div class="muted small legend">Oznaka % pove, v kolikšnem delu partij na tvojem ratingu nasprotniki res igrajo to varianto. Vadiš jo v zavihku <b>Practice</b>.</div>
+      <ul id="op-lines" class="op-lines"></ul>
+      <div id="op-progress"></div>
+    </details>
+
+    <section class="board-area">
+      <div id="op-banner" class="op-banner"></div>
+      <div id="op-board" class="board op-board"></div>
+      <div class="controls">
+        <button class="btn icon" id="op-first" title="Na začetek"><i data-ico="first"></i></button>
+        <button class="btn icon" id="op-prev" title="Nazaj (←)"><i data-ico="prev"></i></button>
+        <button class="btn icon" id="op-next" title="Naprej (→)"><i data-ico="next"></i></button>
+        <button class="btn icon" id="op-last" title="Na konec"><i data-ico="last"></i></button>
+        <button class="btn" id="op-hint" hidden><i data-ico="hint"></i> Hint</button>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div id="op-comment" class="move-info"></div>
+      <div id="op-actions" class="op-actions"></div>
+      <div id="op-line-view" class="op-line-view"></div>
+      <div id="op-info"></div>
+      <div id="op-explorer" class="explorer"></div>
+    </section>
+  </main>
+
+  <main class="layout view" id="view-robot" hidden>
+    <details class="panel side" open>
+      <summary><h2>Nova partija</h2></summary>
+      <div class="muted small">Moč robota</div>
+      <div class="lvl-grid" id="rb-levels"></div>
+      <div id="rb-level-desc" class="small"></div>
+      <div class="muted small mt-s">Tvoja barva</div>
+      <div class="filters" id="rb-colors">
+        <button class="chip" data-color="w"><span class="dot dot-w"></span>Beli</button>
+        <button class="chip" data-color="r">Naključno</button>
+        <button class="chip" data-color="b"><span class="dot dot-b"></span>Črni</button>
+      </div>
+      <button id="rb-new" class="btn primary wide">Začni partijo</button>
+      <h2 class="mt">Tvoji rezultati</h2>
+      <div id="rb-stats"></div>
+    </details>
+
+    <section class="board-area">
+      <div id="rb-player-top" class="player"></div>
+      <div id="rb-board" class="board"></div>
+      <div id="rb-player-bottom" class="player"></div>
+      <div class="controls">
+        <button class="btn" id="rb-undo" title="Vrni zadnjo potezo"><i data-ico="undo"></i> Undo</button>
+        <button class="btn" id="rb-hint" title="Pokaži dobro potezo"><i data-ico="hint"></i> Hint</button>
+        <button class="btn icon" id="rb-flip" title="Flip board"><i data-ico="flip"></i></button>
+        <button class="btn" id="rb-resign" title="Predaj partijo"><i data-ico="flag"></i> Resign</button>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div id="rb-status"></div>
+      <div id="rb-end" class="move-info" hidden></div>
+      <div class="moves-wrap">
+        <table class="moves" id="rb-moves"></table>
+      </div>
+    </section>
+  </main>
+
+  <main class="layout view" id="view-practice" hidden>
+    <details class="panel side" open>
+      <summary><h2>Nastavitve vaje</h2></summary>
+      <div class="muted small">Kaj vadiš</div>
+      <div id="pr-filter" class="filters"></div>
+      <div class="op-list" id="pr-openings"></div>
+      <div class="filters" id="pr-colors" hidden>
+        <button class="chip" data-color="w"><span class="dot dot-w"></span>Beli</button>
+        <button class="chip" data-color="b"><span class="dot dot-b"></span>Črni</button>
+      </div>
+      <div class="muted small mt-s">Nasprotnik</div>
+      <div class="filters" id="pr-opp">
+        <button class="chip" data-opp="real" title="Poteze po pogostosti na tvojem ratingu">Kot na tvojem ratingu</button>
+        <button class="chip" data-opp="rep" title="Poteze iz tvojega repertoarja">Po repertoarju</button>
+        <button class="chip" data-opp="engine" title="Vedno najboljša poteza">Stockfish</button>
+      </div>
+      <div id="pr-rating" class="rating-box"></div>
+      <button id="pr-restart" class="btn primary wide"><i data-ico="restart"></i> Začni znova</button>
+      <div id="pr-summary" class="small mt-s"></div>
+    </details>
+
+    <section class="board-area">
+      <div class="board-wrap">
+        <div class="evalbar" id="pr-evalbar" title="Ocena pozicije">
+          <div class="evalbar-white" id="pr-evalbar-white"></div>
+          <span class="evalbar-label" id="pr-evalbar-label"></span>
+        </div>
+        <div id="pr-board" class="board"></div>
+      </div>
+      <div class="controls">
+        <button class="btn" id="pr-undo" title="Vrni svojo zadnjo potezo"><i data-ico="undo"></i> Undo</button>
+        <button class="btn" id="pr-best"><i data-ico="eye"></i> Best move</button>
+        <button class="btn icon" id="pr-flip" title="Flip board"><i data-ico="flip"></i></button>
+        <div class="toggles"><label class="toggle"><input type="checkbox" id="pr-showrep"> Puščica repertoarja</label></div>
+      </div>
+      <div id="pr-eval" class="live"></div>
+    </section>
+
+    <section class="panel">
+      <div id="pr-status"></div>
+      <div id="pr-feedback" class="move-info"></div>
+      <div id="pr-explorer" class="explorer"></div>
+      <div class="moves-wrap">
+        <table class="moves" id="pr-moves"></table>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot muted small">
+    Motor: Stockfish 17.1 (teče v tvojem brskalniku) · Partije: javni API Chess.com
+  </footer>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
