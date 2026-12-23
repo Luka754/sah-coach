@@ -3,6 +3,7 @@ export default {
   name: "King's Indian Defense",
   color: "b",
   eco: "E60–E99",
+  intro: "d4 Nf6 c4 g6",
   summary: "Proti 1.d4 belemu pustiš center, narediš castling in ga nato napadeš z e5 ali c5. Pogosto sledi napad na king z f5.",
   ideas: [
     "Postava: Nf6, g6, Bg7, O-O, d6, nato udarec e5.",

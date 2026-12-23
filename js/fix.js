@@ -4,12 +4,12 @@ import { Chessboard, COLOR } from "../lib/cm-chessboard/src/Chessboard.js"
 import { Markers, MARKER_TYPE } from "../lib/cm-chessboard/src/extensions/markers/Markers.js"
 import { Arrows, ARROW_TYPE } from "../lib/cm-chessboard/src/extensions/arrows/Arrows.js"
 import { boardStyle } from "./board-style.js"
-import { moveInput } from "./move-input.js"
+import { enablePlay } from "./move-input.js"
 import { setBadge } from "./board-badge.js"
 import { Engine } from "./engine.js"
 import { CLASSES, judgeMove, isBadClass, terminalEval, uciInfo } from "./analysis.js"
 import { moveStory } from "./explain.js"
-import { cardHead } from "./explain-view.js"
+import { cardHead, infoNote } from "./explain-view.js"
 import { FIX_KEY, review, dueItems, regrade } from "./fix-store.js"
 import { loadJson, saveJson } from "./storage.js"
 import { closeSide } from "./side-panels.js"
@@ -35,7 +35,7 @@ export function showFix() {
       style: boardStyle(200),
       extensions: [{ class: Markers, props: { autoMarkers: null } }, { class: Arrows }],
     })
-    board.enableMoveInput(moveInput(() => (st.phase === "ask" ? new Chess(task().fen) : null), (mv) => { setTimeout(() => check(mv), 0) }))
+    enablePlay(board, () => (st.phase === "ask" ? new Chess(task().fen) : null), (mv) => { setTimeout(() => check(mv), 0) })
   }
   render()
 }
@@ -182,7 +182,7 @@ function renderSide() {
     <button class="btn primary wide" data-fx="due" ${due ? "" : "disabled"}>${t("Ponovi napake")}${due ? ` (${due})` : ""}</button>
     <p class="small">${due ? t("Na vrsti za danes: {0}", due) : t("Danes ni ničesar za ponoviti.")}${later
       ? `<br>${t("Čakajo na pozneje: {0}. Naslednja čez {1} d.", later, Math.max(1, Math.ceil((first - Date.now()) / 864e5)))}` : ""}</p>
-    <p class="small muted">${t("Sem pridejo napake, ki jih ne rešiš v prvem poskusu. Vrnejo se čez 1, 3, 7 in 14 dni, nato so odpravljene.")}</p>`
+    ${infoNote(t("Kako deluje?"), t("Sem pridejo napake, ki jih ne rešiš v prvem poskusu. Vrnejo se čez 1, 3, 7 in 14 dni, nato so odpravljene."))}`
 }
 
 const idle = () => `${cardHead(t("Popravi svoje napake"))}

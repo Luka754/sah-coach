@@ -4,6 +4,7 @@ import { t } from "../i18n.js"
 import { DEFAULT_RATING, myRating, onRatingChange, setManualRating } from "../rating.js"
 
 function render() {
+  $("rating-error").hidden = true
   const r = myRating(), manual = r && !r.timeClass
   $("rating").value = manual ? r.rating : ""
   $("rating").placeholder = r?.rating ?? DEFAULT_RATING
@@ -14,7 +15,7 @@ function render() {
 
 $("rating").addEventListener("change", () => {
   if (setManualRating($("rating").value)) render()
-  else $("rating-note").textContent = t("Vpiši celo število od 100 do 3500.")
+  else Object.assign($("rating-error"), { hidden: false, textContent: t("Vpiši celo število od 100 do 3500.") })
 })
 onRatingChange(render)
 render()

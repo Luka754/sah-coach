@@ -3,6 +3,7 @@ export default {
   name: "Caro-Kann Defense",
   color: "b",
   eco: "B10–B19",
+  intro: "e4 c6",
   summary: "Proti 1.e4 igraš 1...c6 in nato d5. Trdna obramba, pri kateri bishop iz c8 pogosto pride ven pred e6.",
   ideas: [
     "Najprej c6, nato d5: center napadeš z zanesljivo podporo.",

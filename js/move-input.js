@@ -1,6 +1,9 @@
-// Premikanje figur na šahovnici, enako v vseh zavihkih: pike za možna polja, izbira promotion in zvok.
+// Premikanje figur na šahovnici, enako v vseh zavihkih: pike za možna polja, izbira promotion, premove, risanje in zvok.
+import { EXTENSION_POINT } from "../lib/cm-chessboard/src/model/Extension.js"
 import { INPUT_EVENT_TYPE } from "../lib/cm-chessboard/src/Chessboard.js"
 import { MARKER_TYPE } from "../lib/cm-chessboard/src/extensions/markers/Markers.js"
+import { Drawings } from "./board-draw.js"
+import { premoveTargets, resolvePremove } from "./premove.js"
 import { moveSound } from "./sound.js"
 import { t } from "./i18n.js"
 
@@ -24,7 +27,34 @@ function choosePromotion(color) {
 
 // position() vrne kopijo pozicije (Chess) ali null, če zdaj ne smeš igrati.
 // play(mv) dobi odigrano potezo; če vrne false, gre figura nazaj.
-export function moveInput(position, play) {
+// waiting() (neobvezno) vrne kopijo pozicije, ko je na potezi nasprotnik in smeš pripraviti premove, sicer null.
+// Vrne funkcijo, ki pripravljeni premove prekliče.
+const PREMOVE_DELAY = 200   // da se nasprotnikova poteza najprej vidi
+export function enablePlay(board, position, play, waiting = () => null) {
+  board.addExtension(Drawings)
+  const drawings = board.getExtension(Drawings)
+  let pre = null   // { fen, from, to }
+  const setPre = (p) => { pre = p; drawings.setPremove(p ? [p.from, p.to] : []) }
+  const cancel = () => { if (pre) setPre(null) }
+  // Klik kamorkoli na šahovnico premove prekliče. Brskalnik po dotiku pošlje še umeten mousedown, ki ne šteje.
+  let touched = -Infinity
+  const onTouch = (e) => { touched = e.timeStamp; if (e.type === "touchstart") cancel() }
+  const listen = (type, fn) => board.view.container.addEventListener(type, fn, { capture: true, passive: true })
+  listen("touchstart", onTouch)
+  listen("touchend", onTouch)
+  listen("mousedown", (e) => { if (e.timeStamp - touched > 500) cancel() })
+
+  // Nasprotnik je odigral (ali pa se je pozicija spremenila kako drugače).
+  const settle = () => {
+    if (!pre) return
+    const now = position()
+    if (!now && waiting()?.fen() === pre.fen) return
+    const mv = now && resolvePremove(pre, now)
+    setPre(null)
+    if (mv) { board.cancelMoveInput(); apply(now, mv.from, mv.to, mv.promotion) }
+  }
+  ;(board.state.extensionPoints[EXTENSION_POINT.positionChanged] ??= []).push(() => { if (pre) setTimeout(settle, PREMOVE_DELAY) })
+
   const apply = (c, from, to, promotion) => {
     let mv
     try { mv = c.move({ from, to, promotion }) } catch { return null }
@@ -32,9 +62,24 @@ export function moveInput(position, play) {
     moveSound(mv)
     return mv
   }
-  return (ev) => {
-    const board = ev.chessboard, c = position()
-    if (!c) return false
+  // Vnos, ko je na potezi nasprotnik: figura ostane na mestu, polji se označita.
+  const premoveInput = (ev) => {
+    const c = waiting()
+    if (ev.type === INPUT_EVENT_TYPE.moveInputStarted) {
+      cancel()
+      const targets = c ? premoveTargets(c, ev.squareFrom) : []
+      targets.forEach((sq) => board.addMarker(MARKER_TYPE.dot, sq))
+      return targets.length > 0
+    }
+    if (ev.type === INPUT_EVENT_TYPE.movingOverSquare) return
+    board.removeMarkers(MARKER_TYPE.dot)
+    if (ev.type === INPUT_EVENT_TYPE.validateMoveInput && c && premoveTargets(c, ev.squareFrom).includes(ev.squareTo))
+      setPre({ fen: c.fen(), from: ev.squareFrom, to: ev.squareTo })
+    return false
+  }
+  board.enableMoveInput((ev) => {
+    const c = position()
+    if (!c) return premoveInput(ev)
     switch (ev.type) {
       case INPUT_EVENT_TYPE.moveInputStarted: {
         if (c.get(ev.squareFrom)?.color !== c.turn()) return false
@@ -58,5 +103,6 @@ export function moveInput(position, play) {
       case INPUT_EVENT_TYPE.moveInputFinished:
         board.removeMarkers(MARKER_TYPE.dot)
     }
-  }
+  })
+  return cancel
 }

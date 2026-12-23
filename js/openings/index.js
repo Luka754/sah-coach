@@ -1,18 +1,31 @@
 // Tvoj repertoire: vsaka otvoritev je v svoji datoteki.
 // Poteze so v SAN zapisu (N = knight, B = bishop, R = rook, Q = queen, K = king). Šahovski izrazi so v angleščini.
 // notes: številka polpoteze (0 = prva poteza belega) -> razlaga.
+// intro: prve poteze za sliko in napis na kartici. gambit: poteza, ki jo check-openings.mjs kljub izgubi dovoli.
 // Napredek je shranjen pod "<id otvoritve>:<id variante>", zato id-jev ne spreminjaj. Vrstni red lahko.
 // Nove variante preveri z: node tools/check-openings.mjs
 import italian from "./italian.js"
 import ruyLopez from "./ruy-lopez.js"
+import scotch from "./scotch.js"
+import vienna from "./vienna.js"
+import kingsGambit from "./kings-gambit.js"
+import e4Others from "./e4-others.js"
 import queensGambit from "./queens-gambit.js"
 import london from "./london.js"
+import openGame from "./e4-e5.js"
 import sicilian from "./sicilian.js"
 import caroKann from "./caro-kann.js"
 import french from "./french.js"
+import scandinavian from "./scandinavian.js"
 import kingsIndian from "./kings-indian.js"
+import qgd from "./qgd.js"
+import slav from "./slav.js"
 
-export const OPENINGS = [italian, ruyLopez, queensGambit, london, sicilian, caroKann, french, kingsIndian]
+export const OPENINGS = [
+  italian, ruyLopez, scotch, vienna, kingsGambit, e4Others, queensGambit, london,
+  openGame, sicilian, caroKann, french, scandinavian,
+  kingsIndian, qgd, slav,
+]
 
 export const lineKey = (o, i) => `${o.id}:${o.lines[i].id}`
 

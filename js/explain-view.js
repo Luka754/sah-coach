@@ -15,6 +15,10 @@ export const cardHead = (label, cls = null, extra = "") => {
 const list = (items) => items.length ? `<ul class="card-list">${items.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""
 const section = (title, body, css = "") => `<section class="card-sec ${css}"><h3>${title}</h3>${body}</section>`
 
+// Zloženo pojasnilo: na voljo, a ne jemlje prostora.
+export const infoNote = (title, text) => `<details class="info"><summary>ⓘ ${title}</summary><p>${text}</p></details>`
+
+// Na kartici je en razlog na razdelek, drugi so pod Podrobnosti.
 // story: rezultat moveStory. branch: ali ponudimo odprtje boljše poteze kot veje.
 export function moveCard({ story: s, label, cls, before, after, fenBefore, fenAfter, phase = null, branch = false }) {
   const bad = isBadClass(cls)
@@ -26,13 +30,15 @@ export function moveCard({ story: s, label, cls, before, after, fenBefore, fenAf
     before.pv?.length && fenBefore ? `${t("Najboljše nadaljevanje")}: ${esc(pvToSan(fenBefore, before.pv, 8))}` : "",
     bad && after.pv?.length ? `${t("Po odigrani potezi")}: ${esc(pvToSan(fenAfter, after.pv, 8))}` : "",
   ].filter(Boolean).map((x) => `<p>${x}</p>`).join("")
+  const [wrong, why] = [s.wrong.slice(0, 1), s.why.slice(0, 1)]
+  const more = bad ? [...s.wrong.slice(1), ...(s.best ? s.why.slice(1) : [])] : s.best ? [] : s.why.slice(1)
   const alternative = s.best && !bad ? `<p>${t("Engine bi igral {0}.", `<b>${esc(s.best)}</b>`)}</p>${list(s.why)}${open}` : ""
   const body = bad
-    ? section(t("Kaj je bilo narobe"), `<p class="card-lead">${esc(s.lead)}</p>${list(s.wrong)}${show}`, "sec-wrong") +
-      (s.best ? section(t("Bolje"), betterMove + open, "sec-better") + section(t("Zakaj"), list(s.why)) : "")
-    : `<p class="card-lead">${esc(s.lead)}</p>` + (s.best ? "" : list(s.why))
+    ? section(t("Kaj je bilo narobe"), `<p class="card-lead">${esc(s.lead)}</p>${list(wrong)}${show}`, "sec-wrong") +
+      (s.best ? section(t("Bolje"), betterMove + list(why) + open, "sec-better") : "")
+    : `<p class="card-lead">${esc(s.lead)}</p>` + (s.best ? "" : list(why))
   return `${cardHead(label, cls)}${body}
-    <details class="card-details" ${detailsOpen ? "open" : ""}><summary>${t("Podrobnosti")}</summary>${alternative}${lines}</details>`
+    <details class="card-details" ${detailsOpen ? "open" : ""}><summary>${t("Podrobnosti")}</summary>${list(more)}${alternative}${lines}</details>`
 }
 
 // Kartica z zapisano razlago (Openings): isti videz, brez ocene motorja.

@@ -2,7 +2,7 @@
 import { t } from "./i18n.js"
 import { OPENINGS, openingGroup } from "./openings/index.js"
 
-const groups = () => [["all", t("Vse")], ["w", t("Beli")], ["e4", t("Proti 1.e4")], ["d4", t("Proti 1.d4")]]
+export const groups = () => [["all", t("Vse")], ["w", t("Beli")], ["e4", t("Proti 1.e4")], ["d4", t("Proti 1.d4")]]
 let current = "all"
 
 export const filteredOpenings = () => OPENINGS.filter((o) => current === "all" || openingGroup(o) === current)

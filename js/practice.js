@@ -5,13 +5,13 @@ import { Chessboard, COLOR } from "../lib/cm-chessboard/src/Chessboard.js"
 import { Markers, MARKER_TYPE } from "../lib/cm-chessboard/src/extensions/markers/Markers.js"
 import { Arrows, ARROW_TYPE } from "../lib/cm-chessboard/src/extensions/arrows/Arrows.js"
 import { boardStyle } from "./board-style.js"
-import { moveInput } from "./move-input.js"
+import { enablePlay } from "./move-input.js"
 import { moveSound } from "./sound.js"
 import { Engine } from "./engine.js"
 import { OPENINGS } from "./openings/index.js"
 import { CLASSES, evalText, whiteWin, judgeMove, uciInfo, pvToSan, terminalEval } from "./analysis.js"
 import { moveStory } from "./explain.js"
-import { moveCard, cardHead } from "./explain-view.js"
+import { moveCard, cardHead, infoNote } from "./explain-view.js"
 import { setBadge } from "./board-badge.js"
 import { renderExplorer, getMoveStats, explorerInfo, loadMyRating, setExplorerChangeHandler } from "./explorer.js"
 import { apiErrorText } from "./api-errors.js"
@@ -80,9 +80,10 @@ export function showPractice() {
       style: boardStyle(180),
       extensions: [{ class: Markers, props: { autoMarkers: null } }, { class: Arrows }],
     })
-    board.enableMoveInput(moveInput(
+    enablePlay(board,
       () => (ps.busy || ps.chess.turn() !== ps.color || ps.chess.isGameOver() ? null : new Chess(ps.chess.fen())),
-      (mv) => { setTimeout(() => yourMove(mv.san), 0) }))
+      (mv) => { setTimeout(() => yourMove(mv.san), 0) },
+      () => (ps.chess.turn() === ps.color || ps.chess.isGameOver() ? null : new Chess(ps.chess.fen())))
     setExplorerChangeHandler(() => renderRating())
     loadMyRating().then(renderRating)
   }
@@ -285,10 +286,11 @@ function renderRating() {
   let how
   if (settings.opp === "engine") how = t("Nasprotnik je Stockfish in vedno igra najboljšo potezo.")
   else if (settings.opp === "rep") how = t("Nasprotnik igra poteze iz tvojega repertoarja (naključno med variantami). Ko repertoire zmanjka, igra kot igralci na tvojem ratingu.")
-  else if (i.source === "lichess") how = t("Nasprotnik izbere potezo tako pogosto, kot jo v tej poziciji igrajo igralci z ratingom <b>{0}</b> na Lichessu.", esc(i.range)) + (i.hasToken ? "" : ` <span class="ex-msg">${t("(manjka Lichess žeton – ⚙ spodaj)")}</span>`)
+  else if (i.source === "lichess") how = t("Nasprotnik izbere potezo tako pogosto, kot jo v tej poziciji igrajo igralci z ratingom <b>{0}</b> na Lichessu.", esc(i.range))
   else how = t("Nasprotnik izbere potezo tako pogosto, kot so jo v tej poziciji igrali <b>tvoji nasprotniki</b> v tvojih Chess.com partijah (zadnjih 6 mesecev).")
-  $("pr-rating").innerHTML = `<div>${t("Tvoj rating:")} ${rr}</div>
-    <p class="small">${how}${settings.opp === "engine" ? "" : " " + t("Tako vadiš proti potezam, ki jih boš v resnici srečal. Ko podatkov zmanjka, igra Stockfish.")}</p>`
+  const noToken = settings.opp === "real" && i.source === "lichess" && !i.hasToken
+  $("pr-rating").innerHTML = `<div>${t("Tvoj rating:")} ${rr}</div>${noToken ? `<p class="ex-msg">${t("(manjka Lichess žeton – ⚙ spodaj)")}</p>` : ""}
+    ${infoNote(t("Kako igra nasprotnik?"), how + (settings.opp === "engine" ? "" : " " + t("Tako vadiš proti potezam, ki jih boš v resnici srečal. Ko podatkov zmanjka, igra Stockfish.")))}`
 }
 
 function renderBoard(animate) {

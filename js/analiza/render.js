@@ -1,11 +1,13 @@
 // Izris plošč ob šahovnici: igralca, eval bar, seznam potez, razlaga poteze in graf.
+import { Chess } from "../../lib/chess.js"
 import { $, esc } from "../util.js"
 import { t } from "../i18n.js"
 import { icon } from "../icons.js"
 import { CLASSES, whiteWin, evalText, judgeMove, keyMoments } from "../analysis.js"
 import { moveStory, storyOf } from "../explain.js"
 import { moveCard, cardHead } from "../explain-view.js"
-import { state, inVar, currentEvals, evalFor } from "./state.js"
+import { moveTimes, clockText, spentText } from "../clock.js"
+import { state, inVar, currentFen, currentEvals, evalFor } from "./state.js"
 
 export function renderPlayers() {
   if (!state.game) return
@@ -39,11 +41,12 @@ export function renderMoves() {
   const ms = state.game.moves
   if (!ms.length) { $("moves").innerHTML = ""; return }
   const rep = state.report
+  const times = moveTimes(state.game)
   const cell = (i) => {
     if (i >= ms.length) return `<td></td>`
     const info = rep && rep.moves[i]
     const cls = info ? CLASSES[info.cls] : null
-    return `<td class="mv ${cls ? cls.css : ""}" data-ply="${i + 1}">${esc(ms[i].san)}${cls && cls.sym ? `<span class="sym">${cls.sym}</span>` : ""}</td>`
+    return `<td class="mv ${cls ? cls.css : ""}" data-ply="${i + 1}">${esc(ms[i].san)}${cls && cls.sym ? `<span class="sym">${cls.sym}</span>` : ""}${times?.[i] ? `<span class="mv-time">${spentText(times[i].spent)}</span>` : ""}</td>`
   }
   const start = ms[0].color === "b" ? 1 : 0
   const rowOf = []   // indeks poteze -> vrstica
@@ -69,6 +72,9 @@ function branchRow(b, bi) {
   return `<tr class="branch-row"><td></td><td colspan="2"><div class="branch">${sign}${parts}
     <button class="bdel" data-del-branch="${bi}" title="${t("Izbriši vejo")}">×</button></div></td></tr>`
 }
+
+// Trenutno pozicijo odigraš proti robotu. Klik ujame app.js.
+const playOn = () => (new Chess(currentFen()).isGameOver() ? "" : `<button class="btn" data-play-on>${icon("robot")} ${t("Igraj od tu")}</button>`)
 
 function moveLabel(fenBefore, mv) {
   const num = fenBefore.split(" ")[5]
@@ -104,15 +110,17 @@ export function renderMoveInfo() {
   const mv = state.game.moves[state.ply - 1]
   const label = moveLabel(state.game.fens[state.ply - 1], mv)
   const info = state.report && state.report.moves[state.ply - 1]
+  const time = moveTimes(state.game)?.[state.ply - 1]
+  const clock = time ? `<p class="muted small">${t("Porabljen čas: {0}, na uri ostane {1}.", spentText(time.spent), clockText(time.left))}</p>` : ""
   if (!info) {
     el.innerHTML = `${cardHead(label)}
-      <div class="muted small">${state.analysing ? t("Analiza poteka…") : t("Klikni »Analiziraj partijo« za oceno vseh potez.")}</div>`
+      <div class="muted small">${state.analysing ? t("Analiza poteka…") : t("Klikni »Analiziraj partijo« za oceno vseh potez.")}</div>${clock}<div class="op-actions">${playOn()}</div>`
     return
   }
   const i = state.ply - 1
   el.innerHTML = moveCard({ story: storyOf(state.game, state.report, i), label, cls: info.cls, before: info.before, after: info.after,
-    fenBefore: state.game.fens[i], fenAfter: state.game.fens[i + 1], phase: info.phase, branch: true }) +
-    `<p><button class="btn" data-ask>${t("Zakaj ne …?")}</button></p>`
+    fenBefore: state.game.fens[i], fenAfter: state.game.fens[i + 1], phase: info.phase, branch: true }) + clock +
+    `<div class="op-actions"><button class="btn" data-ask>${t("Zakaj ne …?")}</button>${playOn()}</div>`
 }
 
 function renderVariationInfo(el) {
@@ -148,7 +156,8 @@ function renderVariationInfo(el) {
       ${state.game.moves.length ? `<button class="btn small-btn" data-exit>${icon("undo")} ${t("Nazaj na partijo")}</button>` : ""}</div>
     <div class="vchips">${chips}</div>
     ${compare}
-    <div class="var-judge">${judge}</div>`
+    <div class="var-judge">${judge}</div>
+    <div class="op-actions">${playOn()}</div>`
 }
 
 export function renderGraph() {

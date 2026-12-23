@@ -60,7 +60,7 @@ function counts() {
     return n ? `<button class="cnt" data-cls="${cls}" data-color="${c}" title="${t("Skoči na to potezo")}">${n}</button>` : `<span class="cnt none">0</span>`
   }
   return `<section class="counts"><div class="cnt-row cnt-head"><span></span><span>${dot(a)}</span><span>${dot(b)}</span></div>
-    ${Object.entries(CLASSES).map(([cls, c]) => `<div class="cnt-row"><span class="cnt-name"><span class="mark ${c.css}">${c.sym || "✓"}</span>${c.label}</span>${cell(cls, a)}${cell(cls, b)}</div>`).join("")}</section>`
+    ${Object.entries(CLASSES).filter(([cls]) => report(a).count[cls] || report(b).count[cls]).map(([cls, c]) => `<div class="cnt-row"><span class="cnt-name"><span class="mark ${c.css}">${c.sym || "✓"}</span>${c.label}</span>${cell(cls, a)}${cell(cls, b)}</div>`).join("")}</section>`
 }
 
 // ---------- zgodba partije ----------

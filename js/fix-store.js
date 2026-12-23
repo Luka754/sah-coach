@@ -35,7 +35,7 @@ export function mistakesOf(game, report) {
   return bad.length ? bad : tasksOf(game, report, ["inaccuracy"])
 }
 
-function dayAfter(now, days) {
+export function dayAfter(now, days) {
   const d = new Date(now)
   return new Date(d.getFullYear(), d.getMonth(), d.getDate() + days).getTime()
 }

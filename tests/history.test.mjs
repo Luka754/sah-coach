@@ -2,7 +2,7 @@ import test from "node:test"
 import assert from "node:assert/strict"
 import { Chess } from "../lib/chess.js"
 import { buildReport } from "../js/analysis.js"
-import { NEEDED, addGame, colorStats, openingFamily, openingStats, phaseStats, streak, summarize, tasksFor, weakSpots } from "../js/history.js"
+import { NEEDED, addGame, colorStats, openingFamily, openingStats, phaseStats, streak, summarize, tasksFor, trend, weakSpots, weekGoal } from "../js/history.js"
 
 const cp = (n, ...pv) => ({ cp: n, mate: null, best: pv[0] || null, pv })
 function legal() {
@@ -44,6 +44,26 @@ test("izidi po barvi in otvoritvi", () => {
   const games = [g(1, "w", "win"), g(2, "w", "draw"), g(3, "b", "loss", [], "Pirc Defense"), g(4, "w", null)]
   assert.deepEqual(colorStats(games).map((x) => [x.color, x.n, x.win, x.draw, x.loss]), [["w", 3, 1, 1, 0], ["b", 1, 0, 0, 1]])
   assert.deepEqual(openingStats(games).map((x) => x.opening), ["Italian Game", "Pirc Defense"])
+})
+
+const many = (n, from, acc, causes) => Array.from({ length: n }, (_, i) => ({ ...g(from + i, "w", "win", causes.map((cause) => ({ cause, drop: 20 }))), acc }))
+test("trend: premalo partij, izboljšanje, poslabšanje in enako", () => {
+  assert.deepEqual(trend(many(4, 0, 70, [])), { missing: 6 })
+  const x = trend([...many(5, 0, 10, ["pin"]), ...many(10, 10, 70, ["hanging", "hanging", "plan"]), ...many(10, 30, 78, ["hanging", "fork"])])
+  assert.equal(x.size, 10)
+  assert.deepEqual(x.acc, { before: 70, now: 78, change: 1 })
+  assert.deepEqual([x.better, x.worse], [{ cause: "hanging", before: 2, now: 1 }, { cause: "fork", before: 0, now: 1 }])
+  const same = trend([...many(5, 0, 70, ["pin"]), ...many(5, 10, 71, ["pin"])])
+  assert.deepEqual([same.size, same.acc.change, same.better, same.worse], [5, 0, null, null])
+})
+
+test("cilj tedna: iz partij pred ponedeljkom, teden je lahko prazen", () => {
+  const wed = new Date(2026, 0, 14, 12), monday = new Date(2026, 0, 12).getTime()   // sreda
+  const old = many(5, monday - 5, 70, ["hanging", "plan", "plan"])
+  assert.deepEqual(weekGoal(old, wed), { cause: "hanging", before: 1, now: null, games: 0 })
+  assert.deepEqual(weekGoal([...old, ...many(2, monday, 70, ["fork"])], wed), { cause: "hanging", before: 1, now: 0, games: 2 })
+  assert.equal(weekGoal([...old, ...many(1, monday, 70, [])], new Date(2026, 0, 18, 23)).games, 1)   // nedelja je še isti teden
+  assert.equal(weekGoal(many(4, 0, 70, ["hanging"]), wed), null)
 })
 
 test("največ 100 partij, najstarejša odpade", () => {

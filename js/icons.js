@@ -1,5 +1,6 @@
 // Enotne črtne ikone. Barvo in velikost dobijo od besedila okoli sebe (.ico v app.css).
 const PATHS = {
+  knight: `<path d="M8 20h10.500c.500-7-1-13-8-14.500L9 3.500 8 6.500C5.500 8.500 4.500 11 4 13.500L6 15.500l5-2.500c0 2.500-3 3.500-3 7z"/><path d="M9.500 9.300v.100"/>`,
   flame: `<path d="M12 3c1 4 5 5.500 5 10.500a5 5 0 0 1-10 0c0-2 1-3.500 2-4.500.500 1.500 1.500 2 2 2 .500-2.500-.500-5 1-8z"/>`,
   chart: `<path d="M4 4v16h16"/><path d="M7.500 15l4-5 3 3 5-7"/>`,
   target: `<circle cx="12" cy="12" r="8.500"/><circle cx="12" cy="12" r="4.500"/><circle cx="12" cy="12" r=".800"/>`,

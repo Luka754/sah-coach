@@ -15,7 +15,7 @@
 </head>
 <body>
   <header class="top">
-    <div class="logo">♞ Šah coach</div>
+    <div class="logo"><i data-ico="knight"></i> Šah coach</div>
     <nav class="tabs">
       <button class="tab active" data-tab="danes">Danes</button>
       <button class="tab" data-tab="analiza">Analiza</button>
@@ -50,13 +50,14 @@
   <main class="layout view" id="view-analiza" hidden>
     <!-- LEVO: izbira partije -->
     <details class="panel side" open>
-      <summary><h2>Tvoje partije</h2></summary>
+      <summary><h2><i data-ico="search"></i>Tvoje partije</h2></summary>
       <form id="user-form" class="row">
         <input id="username" placeholder="Uporabniško ime na Chess.com" autocomplete="off" required>
         <button type="submit" class="btn primary">Naloži</button>
       </form>
       <label class="rating-row"><span>Tvoj rating</span><input id="rating" type="number" min="100" max="3500" step="1" inputmode="numeric"></label>
-      <p id="rating-note" class="muted small"></p>
+      <p id="rating-error" class="ex-msg" role="alert" hidden></p>
+      <details class="info"><summary>ⓘ Od kod je ta rating?</summary><p id="rating-note"></p></details>
       <div class="filters" id="filters">
         <button class="chip active" data-tc="all">Vse</button>
         <button class="chip" data-tc="rapid">Rapid</button>
@@ -64,6 +65,9 @@
         <button class="chip" data-tc="bullet">Bullet</button>
         <button class="chip" data-tc="daily">Daily</button>
       </div>
+      <button id="btn-batch" class="btn wide" hidden></button>
+      <div class="progress" id="batch-progress" hidden><div class="progress-bar" id="batch-bar"></div></div>
+      <div id="batch-status" class="muted small" aria-live="polite"></div>
       <div id="games-status" class="muted small"></div>
       <ul id="games-list" class="games-list"></ul>
 
@@ -159,7 +163,7 @@
 
   <main class="layout view" id="view-napake" hidden>
     <details class="panel side" open>
-      <summary><h2>Ponavljanje napak</h2></summary>
+      <summary><h2><i data-ico="target"></i>Ponavljanje napak</h2></summary>
       <div id="fx-side"></div>
     </details>
     <section class="board-area">
@@ -169,16 +173,25 @@
     <section class="panel"><div id="fx-panel" class="move-info"></div></section>
   </main>
 
-  <main class="layout op-layout view" id="view-otvoritve" hidden>
-    <details class="panel side" open>
-      <summary><h2>Tvoj repertoire</h2></summary>
-      <div class="daily" id="op-daily"></div>
+  <main class="view" id="view-otvoritve" hidden>
+   <div class="op-home" id="op-home">
+    <div class="op-home-top">
       <div id="op-filter" class="filters"></div>
-      <div id="op-list" class="op-list"></div>
-      <h2 class="mt">Lines</h2>
-      <div class="muted small legend">Oznaka % pove, v kolikšnem delu partij na tvojem ratingu nasprotniki res igrajo to varianto. Vadiš jo v zavihku <b>Practice</b>.</div>
+      <div id="op-daily"></div>
+    </div>
+    <div id="op-list"></div>
+    <div class="panel" id="op-progress"></div>
+   </div>
+
+   <div class="layout" id="op-detail" hidden>
+    <div class="op-head">
+      <button class="btn" id="op-back"><i data-ico="prev"></i> Vse otvoritve</button>
+      <div id="op-title"></div>
+    </div>
+    <details class="panel side" open>
+      <summary><h2><i data-ico="book"></i>Variante</h2></summary>
+      <details class="info"><summary>ⓘ Kaj pomeni %?</summary><p>Oznaka % pove, v kolikšnem delu partij na tvojem ratingu nasprotniki res igrajo to varianto. Vadiš jo v zavihku <b>Practice</b>.</p></details>
       <ul id="op-lines" class="op-lines"></ul>
-      <div id="op-progress"></div>
     </details>
 
     <section class="board-area">
@@ -200,11 +213,12 @@
       <div id="op-info"></div>
       <div id="op-explorer" class="explorer"></div>
     </section>
+   </div>
   </main>
 
   <main class="layout view" id="view-robot" hidden>
     <details class="panel side" open>
-      <summary><h2>Nova partija</h2></summary>
+      <summary><h2><i data-ico="robot"></i>Nova partija</h2></summary>
       <div class="muted small">Moč robota</div>
       <div class="lvl-grid" id="rb-levels"></div>
       <div id="rb-level-desc" class="small"></div>
@@ -240,9 +254,43 @@
     </section>
   </main>
 
+  <div id="pr-mode" class="an-tabs mode-tabs" hidden>
+    <button data-mode="practice">Otvoritve</button>
+    <button data-mode="taktika">Taktika</button>
+    <button data-mode="koncnice">Končnice</button>
+  </div>
+
+  <main class="layout view" id="view-taktika" hidden>
+    <details class="panel side" open>
+      <summary><h2><i data-ico="target"></i>Taktika</h2></summary>
+      <div id="tc-side"></div>
+    </details>
+    <section class="board-area">
+      <div id="tc-banner" class="op-banner"></div>
+      <div id="tc-board" class="board"></div>
+    </section>
+    <section class="panel"><div id="tc-panel" class="move-info"></div></section>
+  </main>
+
+  <main class="layout view" id="view-koncnice" hidden>
+    <details class="panel side" open>
+      <summary><h2><i data-ico="flag"></i>Končnice</h2></summary>
+      <div id="eg-list" class="op-list"></div>
+    </details>
+    <section class="board-area">
+      <div id="eg-banner" class="op-banner"></div>
+      <div id="eg-board" class="board"></div>
+      <div class="controls">
+        <button class="btn" id="eg-hint" title="Pokaži dobro potezo"><i data-ico="hint"></i> Hint</button>
+        <button class="btn" id="eg-restart"><i data-ico="restart"></i> Začni znova</button>
+      </div>
+    </section>
+    <section class="panel"><div id="eg-panel" class="move-info"></div></section>
+  </main>
+
   <main class="layout view" id="view-practice" hidden>
     <details class="panel side" open>
-      <summary><h2>Nastavitve vaje</h2></summary>
+      <summary><h2><i data-ico="gear"></i>Nastavitve vaje</h2></summary>
       <div class="muted small">Kaj vadiš</div>
       <div id="pr-filter" class="filters"></div>
       <div class="op-list" id="pr-openings"></div>

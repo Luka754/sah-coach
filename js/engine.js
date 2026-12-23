@@ -182,12 +182,13 @@ export class Bot extends UciWorker {
     this.enqueue(async () => { this.send("ucinewgame"); await this.isReady() }).catch(() => {})
   }
 
-  move(lanMoves, lvl) {
+  // fen: začetna pozicija, če se partija ne začne od začetka
+  move(lanMoves, lvl, fen = null) {
     return this.enqueue(() => {
       this.send("setoption name UCI_LimitStrength value " + (lvl.uciElo ? "true" : "false"))
       if (lvl.uciElo) this.send("setoption name UCI_Elo value " + lvl.uciElo)
       else this.send("setoption name Skill Level value " + lvl.skill)
-      this.send("position startpos" + (lanMoves.length ? " moves " + lanMoves.join(" ") : ""))
+      this.send("position " + (fen ? "fen " + fen : "startpos") + (lanMoves.length ? " moves " + lanMoves.join(" ") : ""))
       return this.go(lvl.go)
     })
   }

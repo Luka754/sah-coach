@@ -3,6 +3,7 @@ export default {
   name: "Sicilian Defense",
   color: "b",
   eco: "B20–B99",
+  intro: "e4 c5",
   summary: "Proti 1.e4 igraš 1...c5. Accelerated Dragon: bishop na g7, hiter razvoj in protinapad na queenside.",
   ideas: [
     "Z c5 napadeš center s strani in igraš na zmago.",

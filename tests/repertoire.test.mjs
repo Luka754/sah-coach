@@ -1,5 +1,6 @@
 import test from "node:test"
 import assert from "node:assert/strict"
+import { Chess } from "../lib/chess.js"
 import { OPENINGS, lineKey, openingGroup, noteFor } from "../js/openings/index.js"
 import { checkRepertoire, describe, startedOpenings } from "../js/repertoire.js"
 
@@ -8,12 +9,16 @@ const only = (...ids) => OPENINGS.filter((o) => ids.includes(o.id))
 test("vsaka varianta ima svoj stalen id, razlage pa kažejo na obstoječe poteze", () => {
   const keys = OPENINGS.flatMap((o) => o.lines.map((_, i) => lineKey(o, i)))
   assert.equal(new Set(keys).size, keys.length)
-  assert.ok(keys.every((k) => /^[a-z-]+:[a-z0-9-]+$/.test(k)), keys.join())
+  assert.ok(keys.every((k) => /^[a-z0-9-]+:[a-z0-9-]+$/.test(k)), keys.join())
   for (const o of OPENINGS) {
     assert.equal(new Set(o.lines.map((l) => l.moves.split(" ")[0])).size, 1, o.id)
+    const c = new Chess()
+    o.intro.split(" ").forEach((san) => c.move(san))   // neveljavna poteza vrže napako
+    assert.ok(o.lines.some((l) => l.moves.startsWith(o.intro)), o.id)
     for (const l of o.lines) assert.ok(Object.keys(l.notes).every((n) => +n < l.moves.split(" ").length), l.id)
   }
-  assert.deepEqual(OPENINGS.map(openingGroup), ["w", "w", "w", "w", "e4", "e4", "e4", "d4"])
+  assert.deepEqual(OPENINGS.map(openingGroup), [...Array(8).fill("w"), ...Array(5).fill("e4"), ...Array(3).fill("d4")])
+  for (const o of OPENINGS) assert.equal(openingGroup({ ...o, lines: [{ moves: o.intro }] }), openingGroup(o), o.id)
 })
 
 test("kdo je zapustil repertoire", () => {

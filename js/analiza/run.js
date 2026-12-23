@@ -18,7 +18,7 @@ let onDone = () => {}
 export const setAnalysedHandler = (fn) => { onDone = fn }
 
 let engine = null
-function getEngine() {
+export function getEngine() {
   if (!engine) {
     try { engine = new Engine() } catch (e) {
       $("engine-status").textContent = t("Motorja ni bilo mogoče zagnati.") + " " + e.message
@@ -26,6 +26,13 @@ function getEngine() {
     }
   }
   return engine
+}
+
+// Shrani ocene in povzetek za napredek. Vrne false, če za ocene ni prostora.
+export function storeResult(game, report, depth) {
+  const saved = saveAnalysis(game.url, { evals: report.evals, depth })
+  recordGame(game, report)
+  return saved
 }
 
 if (location.protocol !== "file:") {
@@ -74,10 +81,9 @@ $("btn-analyse").addEventListener("click", async () => {
     })
     if (!report || state.gen !== myGen) return
     state.report = report
-    const saved = saveAnalysis(state.game.url, { evals: report.evals, depth })
+    const saved = storeResult(state.game, report, depth)
     $("engine-status").textContent = t("Analiza končana v {0} s.", Math.round((performance.now() - t0) / 1000))
       + (saved ? "" : " " + t("Shraniti je ni bilo mogoče, ker v brskalniku ni več prostora."))
-    recordGame(state.game, report)
     markDay()
     if (state.game.source === "robot") {
       const drop = (x) => report.moves[x.ply].drop

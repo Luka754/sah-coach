@@ -3,15 +3,15 @@
 import { $, esc } from "./util.js"
 import { t, locale } from "./i18n.js"
 import { CLASSES, PHASES } from "./analysis.js"
-import { cardHead } from "./explain-view.js"
+import { cardHead, infoNote } from "./explain-view.js"
 import { dayKey } from "./progress.js"
 import { icon } from "./icons.js"
 import { replay } from "./motion.js"
 import { miniBoard } from "./mini-board.js"
 import { loadJson, saveJson } from "./storage.js"
-import { NEEDED, activeDays, byDate, causeText, colorStats, loadHistory, openingStats, phaseStats, streak, tasksFor, weakSpots } from "./history.js"
+import { NEEDED, activeDays, byDate, causeText, colorStats, loadHistory, openingStats, phaseStats, streak, tasksFor, timeStats, trend, weakSpots, weekGoal } from "./history.js"
 
-let actions = null   // { fixes(), openings(), nextGame(), start(id, arg), home() }
+let actions = null   // { fixes(), openings(), endgame(), nextGame(), start(id, arg), home() }
 let view = "danes"
 export const setTodayActions = (a) => { actions = a }
 
@@ -23,18 +23,19 @@ function doneToday() {
   const d = loadJson(DONE, {})
   return d.day === dayKey(new Date()) ? d.ids : []
 }
-const TITLES = () => ({ load: t("Naloži svoje partije"), fixes: t("Ponovi napake"), openings: t("Ponovi openings"), weak: t("Vadi šibko točko"), game: t("Analiziraj novo partijo") })
+const TITLES = () => ({ load: t("Naloži svoje partije"), fixes: t("Ponovi napake"), openings: t("Ponovi openings"), weak: t("Vadi šibko točko"), tactics: t("Reši taktične naloge"), endgame: t("Vadi končnico"), game: t("Analiziraj novo partijo") })
 
 // Kar danes še čaka. Končan korak se danes ne ponudi več, razen če so na vrsti nove napake.
 function steps() {
-  const games = byDate(loadHistory()), fixes = actions.fixes(), lines = actions.openings(), game = actions.nextGame(), weak = topWeakness(games)
+  const games = byDate(loadHistory()), fixes = actions.fixes(), lines = actions.openings(), endgame = actions.endgame(), game = actions.nextGame(), weak = topWeakness(games)
   const done = doneToday(), name = TITLES()
   // ob prvem obisku je najprej na vrsti nalaganje partij
   return [
     game === "load" && { id: "load", text: t("Vpiši svoje uporabniško ime na Chess.com.") },
     fixes && { id: "fixes", text: t("Napak na vrsti: {0}", fixes) },
     lines && { id: "openings", text: t("Variant na vrsti: {0}", lines) },
-    !fixes && weak && { id: "weak", arg: weak.cause, text: causeText(weak.cause)[0] },
+    { id: "tactics", arg: weak?.cause, text: weak ? t("5 nalog, tudi za tvojo šibko točko") : t("5 nalog po tvojem ratingu") },
+    endgame && { id: "endgame", arg: endgame, text: t(endgame.name) },
     game && game !== "load" && { id: "game", text: `vs ${game.opp.name} · ${game.end.toLocaleDateString(locale)}` },
   ].filter((s) => s && (s.id === "fixes" || !done.includes(s.id))).map((s) => ({ ...s, title: name[s.id] }))
 }
@@ -105,14 +106,17 @@ function accuracyCard() {
 
 function weakCard() {
   const games = byDate(loadHistory()), weak = topWeakness(games)
-  if (weak) return card("target", t("Pazi na to"), `<p class="stat-lead">${esc(causeText(weak.cause)[0])}</p><p class="muted">${esc(causeText(weak.cause)[1])}</p>
-    <button class="link" data-weak="${weak.cause}">${t("Vadi")} ${icon("arrow")}</button>`)
+  const goal = weekGoal(games), cause = goal?.cause || weak?.cause
+  if (cause) return card("target", goal ? t("Cilj tedna") : t("Pazi na to"), `<p class="stat-lead">${esc(causeText(cause)[0])}</p><p class="muted">${esc(causeText(cause)[1])}</p>
+    ${goal ? `<p class="small">${goal.now === null ? t("Prej {0} na partijo. Ta teden še ni partij.", dec(goal.before)) : t("Prej {0} na partijo, ta teden {1}.", dec(goal.before), dec(goal.now))}</p>` : ""}
+    <button class="link" data-weak="${cause}">${t("Vadi")} ${icon("arrow")}</button>`)
   const n = Math.min(NEEDED, games.length)
   return card("target", t("Šibka točka"), `<p class="muted">${n < NEEDED ? t("Pokaže se po {0} analiziranih partijah. Do zdaj: {1}.", NEEDED, n) : t("V teh partijah ni bilo hujših napak. Odlično!")}</p>
     <div class="weak-bar"><div style="width:${(n / NEEDED) * 100}%"></div></div>`)
 }
 
 // ---------- moj napredek ----------
+const dec = (x) => x.toFixed(1)
 const pct = (x) => (x === null ? "–" : `${x.toFixed(1)} %`)
 const dot = (c) => `<span class="dot dot-${c}"></span>`
 
@@ -125,17 +129,45 @@ function progressHtml() {
     <p><button class="btn" data-go="analiza">${t("Odpri analizo partij")}</button></p></section>`
   const weak = weakSpots(games), phases = phaseStats(games), worst = [...phases].filter((p) => p.moves >= 20).sort((a, b) => b.perMove - a.perMove)[0]
   const top = weak[0], max = top?.share || 1
-  return `<section class="panel"><h2>${t("Tvoje šibke točke")}</h2>
+  return `${trendPanel(games)}<section class="panel"><h2>${t("Tvoje šibke točke")}</h2>
       ${top ? `<p class="card-lead">${t("Največ te stane: {0}.", `<b>${esc(causeText(top.cause)[0])}</b>`)}${worst ? ` ${t("Najšibkejši del partije: {0}.", `<b>${PHASES[worst.phase]}</b>`)}` : ""}</p>
       <ul class="weak">${weak.slice(0, 5).map((w) => `<li><div class="weak-top"><b>${esc(causeText(w.cause)[0])}</b><span class="muted small">${t("napak: {0}", w.n)} · ${t("{0} % izgube", Math.round(w.share * 100))}</span></div>
         <div class="weak-bar"><div style="width:${(w.share / max) * 100}%"></div></div>
         <div class="weak-foot"><span class="small">${esc(causeText(w.cause)[1])}</span><button class="btn small-btn" data-weak="${w.cause}">${t("Vadi")}</button></div></li>`).join("")}</ul>
       <p class="muted small">${t("Izguba je delež možnosti zmage, ki si jo izgubil z mistakes in blunders. Partij: {0}.", games.length)}</p>`
       : `<p>${t("V teh partijah ni bilo hujših napak. Odlično!")}</p>`}</section>
+    ${timePanel(games)}
     <section class="panel"><h2>${t("Natančnost po partijah")}</h2>${chart(games.filter((g) => g.acc !== null).slice(-30))}</section>
     <section class="panel td-tables"><div><h2>${t("Po fazah")}</h2><table class="rb-stats">${phases.filter((p) => p.moves).map((p) => `<tr><td>${PHASES[p.phase]}</td><td>${pct(p.acc)}</td></tr>`).join("")}</table></div>
       <div><h2>${t("Po barvi")}</h2>${results(colorStats(games), (x) => dot(x.color) + (x.color === "w" ? t("Beli") : t("Črni")))}</div></section>
     <section class="panel"><h2>${t("Po otvoritvah")}</h2>${results(openingStats(games).slice(0, 8), (x) => dot(x.color) + esc(x.opening)) }</section>`
+}
+
+function trendPanel(games) {
+  const x = trend(games)
+  const wrap = (body) => `<section class="panel"><h2>${t("Ali napreduješ?")}</h2>${body}</section>`
+  if (x.missing) return wrap(`<p class="muted">${t("Primerjava se pokaže, ko analiziraš še toliko partij: {0}.", x.missing)}</p>`)
+  const row = (word, name, from, to, good) => `<li><span class="trend ${good ? "up" : ""}">${word}</span><b>${name}</b><span class="muted">${from} → ${to}</span></li>`
+  const word = (change) => (change > 0 ? t("bolje") : change < 0 ? t("slabše") : t("enako"))
+  const per = (r, change) => r && row(word(change), esc(causeText(r.cause)[0]), dec(r.before), t("{0} na partijo", dec(r.now)), change > 0)
+  return wrap(`<ul class="trends">${[x.acc && row(word(x.acc.change), t("Natančnost"), pct(x.acc.before), pct(x.acc.now), x.acc.change > 0), per(x.better, 1), per(x.worse, -1)].filter(Boolean).join("")}</ul>
+    ${infoNote(t("Kaj se primerja?"), t("Zadnjih {0} partij z enako mnogo prejšnjimi. Pri napakah sta prikazani vrsti, ki sta se najbolj spremenili. Majhne razlike so lahko naključje, zato štejejo kot enako.", x.size))}`)
+}
+
+// Ali se motiš, ker hitiš? Primerja delež napak po času, porabljenem za potezo.
+function timePanel(games) {
+  const { games: n, groups } = timeStats(games)
+  if (n < NEEDED) return ""
+  const { fast, low, normal } = groups, max = Math.max(1, fast.rate, low.rate, normal.rate)
+  const worse = (g) => g.rate !== null && normal.rate !== null && g.rate >= normal.rate * 1.3 && g.rate - normal.rate >= 2
+  const advice = worse(low) && (!worse(fast) || low.rate >= fast.rate) ? t("V časovni stiski se motiš pogosteje. V otvoritvi igraj hitreje, da ti čas ostane za konec.")
+    : worse(fast) ? t("Pri hitrih potezah se motiš pogosteje. Pred vsako potezo preveri nasprotnikove checke in jemanja.")
+    : normal.rate === null || (fast.rate === null && low.rate === null) ? t("Za primerjavo je potez še premalo.") : t("Hitre poteze ti ne delajo dodatnih težav.")
+  const row = (name, g) => `<li><div class="weak-top"><b>${name}</b><span class="muted small">${t("potez: {0}", g.n)} · ${g.rate === null ? t("premalo potez") : t("{0} % napak", g.rate.toFixed(1))}</span></div>
+    <div class="weak-bar"><div style="width:${((g.rate ?? 0) / max) * 100}%"></div></div></li>`
+  return `<section class="panel"><h2>${t("Čas in napake")}</h2><p class="card-lead">${advice}</p>
+    <ul class="weak">${row(t("Na hitro"), fast)}${row(t("V časovni stiski"), low)}${row(t("Običajno"), normal)}</ul>
+    ${infoNote(t("Kako je izračunano?"), t("Partij z uro: {0}. V stiski si, ko ostane manj kot desetina časa. Na hitro pomeni največ 5 s v partiji na 10 minut. Knjižne in edine možne poteze ne štejejo.", n))}</section>`
 }
 
 const results = (rows, name) => `<table class="rb-stats"><tr class="muted"><td></td><td>${t("Partij")}</td><td title="${t("Zmage, remiji, porazi")}">${t("Z–R–P")}</td><td>${t("Natančnost")}</td></tr>

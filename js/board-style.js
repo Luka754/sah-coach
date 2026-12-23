@@ -7,3 +7,10 @@ export function boardStyle(animationDuration = 200) {
     animationDuration,
   }
 }
+
+// Šahovnica med obračanjem novo obračanje zavrne. Vrnjena funkcija počaka na prejšnje in obrne na stran,
+// ki jo takrat vrne side() (COLOR iz cm-chessboard).
+export function turner(board, side) {
+  let last = Promise.resolve()
+  return () => { last = last.then(() => { if (board.getOrientation() !== side()) return board.setOrientation(side()) }) }
+}

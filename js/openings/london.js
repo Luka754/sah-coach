@@ -3,6 +3,7 @@ export default {
   name: "London System",
   color: "w",
   eco: "D02, A45–A48",
+  intro: "d4 d5 Bf4",
   summary: "Zanesljiva postava za belega: d4, Bf4, e3, c3 in Nbd2. Skoraj ista proti vsemu, zato se je hitro naučiš.",
   ideas: [
     "Bishop gre na f4 pred e3, sicer ostane zaprt.",

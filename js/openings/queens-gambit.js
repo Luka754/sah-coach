@@ -3,6 +3,7 @@ export default {
   name: "Queen's Gambit",
   color: "w",
   eco: "D06–D69",
+  intro: "d4 d5 c4",
   summary: "Z 2.c4 napadeš pawn d5 in se boriš za center. Pawn na c4 ni prava žrtev, ker ga skoraj vedno dobiš nazaj.",
   ideas: [
     "Pritisk na d5 je rdeča nit: c4, Nc3 in Bg5 vsi merijo tja.",

@@ -3,6 +3,7 @@ export default {
   name: "Ruy Lopez (Spanish Game)",
   color: "w",
   eco: "C60–C99",
+  intro: "e4 e5 Nf3 Nc6 Bb5",
   summary: "Bishop na b5 napade knight, ki brani e5. Dolgoročni pritisk in boj za center z c3 in d4.",
   ideas: [
     "Bb5 posredno pritiska na e5, ker napada njegovega branilca.",

@@ -4,8 +4,8 @@ import { Chess } from "../lib/chess.js"
 import { Chessboard, COLOR } from "../lib/cm-chessboard/src/Chessboard.js"
 import { Markers, MARKER_TYPE } from "../lib/cm-chessboard/src/extensions/markers/Markers.js"
 import { Arrows, ARROW_TYPE } from "../lib/cm-chessboard/src/extensions/arrows/Arrows.js"
-import { boardStyle } from "./board-style.js"
-import { moveInput } from "./move-input.js"
+import { boardStyle, turner } from "./board-style.js"
+import { enablePlay } from "./move-input.js"
 import { moveSound, playSound } from "./sound.js"
 import { Engine, Bot } from "./engine.js"
 import { uciInfo } from "./analysis.js"
@@ -42,13 +42,13 @@ const save = () => saveJson(STORE, store)
 // ---------- stanje ----------
 const st = {
   chess: new Chess(),
-  game: null,        // { youColor, level, undos, hints, date, result, reason }
+  game: null,        // { youColor, level, undos, hints, date, result, reason, fen? }; fen samo pri partiji iz analize
   thinking: false,
   gen: 0,
   hint: null,        // uci namig za trenutno pozicijo
   orientation: "w",
 }
-let board = null, bot = null, hintEngine = null, onAnalyse = null
+let board = null, turn = null, cancelPremove = null, bot = null, hintEngine = null, onAnalyse = null
 
 export function setRobotAnalyseHandler(fn) { onAnalyse = fn }
 
@@ -60,13 +60,14 @@ export function showRobot() {
       style: boardStyle(200),
       extensions: [{ class: Markers, props: { autoMarkers: null } }, { class: Arrows }],
     })
-    board.enableMoveInput(moveInput(() => (yourTurn() ? new Chess(st.chess.fen()) : null), (mv) => {
+    turn = turner(board, () => (st.orientation === "w" ? COLOR.white : COLOR.black))
+    cancelPremove = enablePlay(board, () => (yourTurn() ? new Chess(st.chess.fen()) : null), (mv) => {
       setTimeout(() => {
         st.chess.move(mv.lan)
         afterMove()
         if (!st.game.result) botMove()
       }, 0)
-    }))
+    }, () => (st.game && !st.game.result && st.thinking ? new Chess(st.chess.fen()) : null))
     restore()
     if (st.game) closeSide("robot")
   }
@@ -81,26 +82,33 @@ function getBot() {
 // ---------- partija ----------
 function newGame() {
   const s = store.settings
-  const youColor = s.color === "r" ? (Math.random() < 0.5 ? "w" : "b") : s.color
+  begin(s.color === "r" ? (Math.random() < 0.5 ? "w" : "b") : s.color)
+}
+
+const mayReplace = () => !st.game || st.game.result || st.chess.history().length < 2 || confirm(t("Partija še ni končana. Začnem novo?"))
+// Igra naprej iz dane pozicije (gumb v analizi). Zavihek Robot mora biti že odprt.
+export function startFrom(fen, youColor) { if (mayReplace()) begin(youColor, fen) }
+
+function begin(youColor, fen = null) {
   st.gen++
   if (st.thinking && bot) bot.stop()
   st.thinking = false
-  st.chess = new Chess()
+  st.chess = new Chess(fen || undefined)
   st.hint = null
-  st.game = { youColor, level: chosenLevel(), undos: 0, hints: 0, date: new Date().toISOString(), result: null, reason: "" }
+  st.game = { youColor, level: chosenLevel(), undos: 0, hints: 0, date: new Date().toISOString(), result: null, reason: "", ...(fen ? { fen } : {}) }
   st.orientation = youColor
   getBot().newGame()
   closeSide("robot")
   persist()
   renderAll(true)
-  if (youColor === "b") botMove()
+  if (st.chess.turn() !== youColor) botMove()
 }
 
 function restore() {
   const c = store.current
   if (!c) { renderAll(); return }
   try {
-    const chess = new Chess()
+    const chess = new Chess(c.game.fen)
     for (const m of c.moves) chess.move(m)
     st.chess = chess
     st.game = c.game
@@ -125,7 +133,7 @@ async function botMove() {
   const t0 = performance.now()
   let uci
   try {
-    uci = await getBot().move(st.chess.history({ verbose: true }).map((m) => m.lan), lvl)
+    uci = await getBot().move(st.chess.history({ verbose: true }).map((m) => m.lan), lvl, st.game.fen)
   } catch (e) {
     console.error(e)
   }
@@ -169,11 +177,12 @@ function finish(winner, reason) {
   g.result = winner
   g.reason = reason
   if (reason !== "checkmate") playSound("end")   // mat ima zvok že ob potezi
-  const k = String(g.level)
-  const s = store.stats[k] ??= { w: 0, l: 0, d: 0 }
-  if (winner === "d") s.d++
-  else if (winner === g.youColor) s.w++
-  else s.l++
+  if (!g.fen) {   // partija iz analize se ne začne enakovredno, zato ne šteje
+    const s = store.stats[String(g.level)] ??= { w: 0, l: 0, d: 0 }
+    if (winner === "d") s.d++
+    else if (winner === g.youColor) s.w++
+    else s.l++
+  }
   persist()
 }
 
@@ -218,13 +227,14 @@ function resign() {
   if (!confirm(t("Res želiš predati partijo?"))) return
   st.gen++
   if (st.thinking) { bot.stop(); st.thinking = false }
+  cancelPremove()
   finish(st.game.youColor === "w" ? "b" : "w", "resignation")
   renderAll()
 }
 
 function pgn() {
   const g = st.game
-  const c = new Chess()
+  const c = new Chess(g.fen)   // chess.js sam doda oznaki SetUp in FEN
   for (const m of st.chess.history()) c.move(m)
   const me = localStorage.getItem("chesscom-user") || t("Ti")
   const robot = `Robot (${t("stopnja {0}", g.level)}, ${LEVELS[g.level - 1].elo})`
@@ -263,29 +273,25 @@ $("rb-colors").addEventListener("click", (e) => {
   save()
   renderSettings()
 })
-$("rb-new").onclick = () => {
-  if (st.game && !st.game.result && st.chess.history().length >= 2 &&
-      !confirm(t("Partija še ni končana. Začnem novo?"))) return
-  newGame()
-}
+$("rb-new").onclick = () => { if (mayReplace()) newGame() }
 $("rb-undo").onclick = undo
 $("rb-hint").onclick = hint
 $("rb-resign").onclick = resign
 $("rb-flip").onclick = () => {
   st.orientation = st.orientation === "w" ? "b" : "w"
-  board.setOrientation(st.orientation === "w" ? COLOR.white : COLOR.black)
+  turn()
   renderPlayers()
 }
 $("rb-end").addEventListener("click", (e) => {
   if (e.target.closest("[data-analyse]") && onAnalyse) onAnalyse(pgn(), st.game.youColor)
-  if (e.target.closest("[data-again]")) newGame()
+  if (e.target.closest("[data-again]")) st.game.fen ? begin(st.game.youColor, st.game.fen) : newGame()
 })
 
 // ---------- izris ----------
 onRatingChange(() => { if (board) renderSettings() })
 function renderAll(animate = false) {
   if (!board) return
-  board.setOrientation(st.orientation === "w" ? COLOR.white : COLOR.black)
+  turn()
   renderSettings()
   renderBoard(animate)
   renderPlayers()
@@ -379,10 +385,11 @@ function renderPlayers() {
 }
 
 function renderMoves() {
-  const h = st.chess.history()
+  const h = st.chess.history({ verbose: true })
   const rows = []
-  for (let i = 0; i < h.length; i += 2) {
-    rows.push(`<tr><td class="num">${i / 2 + 1}.</td><td>${esc(h[i])}</td><td>${esc(h[i + 1] || "")}</td></tr>`)
+  // partija iz analize se lahko začne s črnim in ne pri prvi potezi
+  for (let i = h[0]?.color === "b" ? -1 : 0; i < h.length; i += 2) {
+    rows.push(`<tr><td class="num">${(h[i] || h[i + 1]).before.split(" ")[5]}.</td><td>${h[i] ? esc(h[i].san) : "…"}</td><td>${esc(h[i + 1]?.san || "")}</td></tr>`)
   }
   $("rb-moves").innerHTML = rows.join("")
   const w = $("rb-moves").parentElement
@@ -412,7 +419,7 @@ function renderStatus() {
       <p class="small">${t("Poglej svoje mistakes in blunders: partija se odpre v zavihku Analiza.")}</p>
       <div class="op-actions">
         <button class="btn primary" data-analyse>${icon("search")} ${t("Analiziraj partijo")}</button>
-        <button class="btn" data-again>${t("Nova partija")}</button>
+        <button class="btn" data-again>${g.fen ? t("Še enkrat iz te pozicije") : t("Nova partija")}</button>
       </div>`
     return
   }
@@ -420,7 +427,7 @@ function renderStatus() {
   let msg
   if (st.thinking) msg = `<div class="fb fb-info">${t("Robot razmišlja…")}</div>`
   else if (st.chess.isCheck()) msg = `<div class="fb fb-bad">${t("Check! Na potezi si.")}</div>`
-  else msg = `<div class="fb fb-info">${t("Na potezi si ({0}).", g.youColor === "w" ? t("beli") : t("črni"))}</div>`
+  else msg = `<div class="fb fb-info">${g.fen && !st.chess.history().length ? t("Pozicija iz analize.") + " " : ""}${t("Na potezi si ({0}).", g.youColor === "w" ? t("beli") : t("črni"))}</div>`
   if (st.hint && !st.thinking) {
     const info = uciInfo(st.chess.fen(), st.hint)
     if (info) msg += `<div class="muted small mt-s">${icon("hint")} ${t("Hint: zelena puščica ({0}).", esc(info.san || ""))}</div>`

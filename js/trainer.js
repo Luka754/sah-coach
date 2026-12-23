@@ -3,11 +3,12 @@ import { Chess } from "../lib/chess.js"
 import { Chessboard, COLOR } from "../lib/cm-chessboard/src/Chessboard.js"
 import { Markers, MARKER_TYPE } from "../lib/cm-chessboard/src/extensions/markers/Markers.js"
 import { Arrows, ARROW_TYPE } from "../lib/cm-chessboard/src/extensions/arrows/Arrows.js"
-import { boardStyle } from "./board-style.js"
-import { moveInput } from "./move-input.js"
+import { boardStyle, turner } from "./board-style.js"
+import { enablePlay } from "./move-input.js"
 import { moveSound } from "./sound.js"
-import { OPENINGS, noteFor, lineKey as key } from "./openings/index.js"
-import { filteredOpenings, renderFilter } from "./opening-filter.js"
+import { OPENINGS, noteFor, openingGroup, lineKey as key } from "./openings/index.js"
+import { filteredOpenings, groups, renderFilter } from "./opening-filter.js"
+import { miniBoard } from "./mini-board.js"
 import { startedOpenings } from "./repertoire.js"
 import { renderExplorer, computeReach, lineReach, setExplorerChangeHandler } from "./explorer.js"
 import { $, esc } from "./util.js"
@@ -70,9 +71,31 @@ const st = {
   queueLabel: "",
   feedback: null,      // { type: ok|bad|info, text }
 }
-let board = null
+let board = null, turn = null
 
 export function showTrainer() {
+  if ($("op-detail").hidden) renderHome()
+  else renderSide()
+}
+
+// Kartice vseh otvoritev. Prekine vajo, da nasprotnik ne igra v ozadju.
+export function showHome() {
+  if (st.mode === "drill") { st.mode = "learn"; st.ply = 0; st.queue = [] }
+  $("op-detail").hidden = true
+  $("op-home").hidden = false
+  renderHome()
+  scrollTo({ top: homeScroll })
+}
+
+// Ena otvoritev: variante, šahovnica in razlaga.
+let homeScroll = 0
+function showDetail() {
+  if ($("op-detail").hidden) {
+    homeScroll = scrollY
+    $("op-home").hidden = true
+    $("op-detail").hidden = false
+    scrollTo({ top: 0 })
+  }
   if (!board) {
     board = new Chessboard($("op-board"), {
       position: new Chess().fen(),
@@ -80,11 +103,9 @@ export function showTrainer() {
       style: boardStyle(200),
       extensions: [{ class: Markers, props: { autoMarkers: null } }, { class: Arrows }],
     })
-    board.enableMoveInput(moveInput(drillPosition, tryDrillMove))
-    startLearn(st.opening, 0)
+    turn = turner(board, () => (userColor() === "w" ? COLOR.white : COLOR.black))
+    enablePlay(board, drillPosition, tryDrillMove)
   }
-  renderSide()
-  renderProgress($("op-progress"))
 }
 
 let onDone = () => {}
@@ -106,7 +127,8 @@ const userColor = () => st.opening.color
 function startLearn(o, i) {
   st.opening = o; st.lineIdx = i; st.mode = "learn"; st.ply = 0; st.queue = []
   st.feedback = null
-  board.setOrientation(o.color === "w" ? COLOR.white : COLOR.black)
+  showDetail()
+  turn()
   showPly()
   renderAll()
 }
@@ -142,11 +164,14 @@ function startDrill(o, i, queue = null, label = "") {
   st.errors = 0; st.hinted = false; st.busy = false
   if (queue) { st.queue = queue; st.queueLabel = label }
   st.feedback = { type: "info", text: o.color === "w" ? t("Ti si beli. Odigraj prvo potezo.") : t("Ti si črni. Počakaj na potezo belega.") }
-  board.setOrientation(o.color === "w" ? COLOR.white : COLOR.black)
+  const id = ++drillId
+  showDetail()
+  turn()
   showPly()
   renderAll()
-  setTimeout(autoPlay, 400)
+  setTimeout(() => { if (id === drillId) autoPlay() }, 400)
 }
+let drillId = 0   // zapoznel klic prejšnje vaje ne sme igrati v novi
 
 function autoPlay() {
   if (st.mode !== "drill") return
@@ -159,8 +184,9 @@ function autoPlay() {
     return
   }
   st.busy = true
+  const id = drillId
   setTimeout(() => {
-    if (st.mode !== "drill" || line() !== l) return
+    if (st.mode !== "drill" || id !== drillId) return
     st.ply++
     moveSound(m)
     showPly()
@@ -231,7 +257,6 @@ function finishLine() {
   progress[k] = p
   save()
   recordResult(success, OPENINGS.reduce((n, o) => n + openingStats(o).mastered, 0))
-  renderProgress($("op-progress"))
   const days = INTERVALS[p.box]
   st.feedback = success
     ? { type: "ok", text: t("Odlično, brez napake! Stopnja {0}/{1}.", p.box, INTERVALS.length - 1) + " " + (days === 1 ? t("Naslednja ponovitev čez 1 dan.") : t("Naslednja ponovitev čez {0} dni.", days)) }
@@ -262,7 +287,7 @@ function dueQueue(openings, freshFrom = openings) {
 const dailyQueue = () => dueQueue(OPENINGS, Object.keys(progress).length ? startedOpenings(progress) : [st.opening])
 
 function startQueue(q, label) {
-  if (!q.length) { st.feedback = { type: "ok", text: t("Danes ni nič za ponoviti. Vrni se jutri!") }; renderComment(); return }
+  if (!q.length) { st.feedback = { type: "ok", text: t("Danes ni nič za ponoviti. Vrni se jutri!") }; st.mode = "done"; renderAll(); return }
   const first = q.shift()
   startDrill(first.o, first.i, q, label)
   closeSide("otvoritve")
@@ -277,23 +302,42 @@ function renderAll() {
   renderControls()
 }
 
-function renderSide() {
-  const all = dailyQueue().length
-  $("op-daily").innerHTML = `<button class="btn primary wide" id="op-daily-btn">${t("Dnevna vaja")}${all ? ` (${all})` : ""}</button>
-    <div class="muted small">${t("Ponovi zapadle lines in se nauči do 3 novih iz openings, ki si jih že začel.")}</div>`
-  $("op-daily-btn").onclick = () => startQueue(dailyQueue(), t("Dnevna vaja"))
+// "e4 e5 Nf3" -> "1.e4 e5 2.Nf3"
+const numbered = (moves) => moves.split(" ").map((m, i) => (i % 2 ? m : `${i / 2 + 1}.${m}`)).join(" ")
 
-  renderFilter($("op-filter"), renderSide)
-  $("op-list").innerHTML = filteredOpenings().map((o) => {
-    const s = openingStats(o)
-    const pct = Math.round((s.mastered / s.total) * 100)
-    return `<button class="op-card ${o === st.opening ? "active" : ""}" data-op="${o.id}">
-      <div class="op-card-top"><span class="dot ${o.color === "w" ? "dot-w" : "dot-b"}"></span><b>${esc(o.name)}</b></div>
-      <div class="op-bar"><div style="width:${pct}%"></div></div>
-      <div class="muted small">${t("{0}/{1} naučenih", s.mastered, s.total)}${s.due ? " · " + t("{0} za ponovitev", s.due) : ""}${s.fresh ? " · " + t("{0} novih", s.fresh) : ""}</div>
-    </button>`
+const introFen = new Map(OPENINGS.map((o) => {
+  const c = new Chess()
+  let last
+  for (const san of o.intro.split(" ")) last = c.move(san)
+  return [o, [c.fen(), [last.from, last.to]]]
+}))
+
+function tile(o) {
+  const s = openingStats(o), [fen, marked] = introFen.get(o)
+  return `<button class="op-tile" data-op="${o.id}">
+    ${miniBoard(fen, o.color, marked)}
+    ${s.due ? `<span class="op-due">${t("ponovi {0}", s.due)}</span>` : ""}
+    <b>${esc(o.name)}</b>
+    <span class="muted small">${esc(numbered(o.intro))}</span>
+    <span class="op-bar"><i style="width:${Math.round((s.mastered / s.total) * 100)}%"></i></span>
+    <span class="muted small">${t("{0}/{1} naučenih", s.mastered, s.total)}</span>
+  </button>`
+}
+
+function renderHome() {
+  const n = dailyQueue().length
+  $("op-daily").innerHTML = `<button class="btn primary" title="${t("Ponovi zapadle lines in se nauči do 3 novih iz openings, ki si jih že začel.")}" ${n ? "" : "disabled"}>${n ? `${t("Dnevna vaja")} (${n})` : t("Za danes je vse ponovljeno")}</button>`
+  $("op-daily").firstChild.onclick = () => startQueue(dailyQueue(), t("Dnevna vaja"))
+  renderFilter($("op-filter"), renderHome)
+  const shown = filteredOpenings()
+  $("op-list").innerHTML = groups().map(([id, name]) => {
+    const list = shown.filter((o) => openingGroup(o) === id)
+    return list.length ? `<h2>${name}</h2><div class="op-grid">${list.map(tile).join("")}</div>` : ""
   }).join("")
+  renderProgress($("op-progress"))
+}
 
+function renderSide() {
   const o = st.opening
   const icon = { new: "○", learning: "●", mastered: "✓" }
   $("op-lines").innerHTML = o.lines.map((l, i) => {
@@ -318,12 +362,12 @@ function reachBadge(o, i) {
   return `<span class="reach ${cls}" title="${t("Kako pogosto boš to varianto srečal na svojem ratingu")}${r.partial ? " " + t("(največ toliko – za naprej je premalo partij)") : ""}">${label}</span>`
 }
 
-setExplorerChangeHandler(() => renderSide())
+setExplorerChangeHandler(() => { if (!$("op-detail").hidden) renderSide() })
 
 function renderInfo() {
   const o = st.opening
+  $("op-title").innerHTML = `<b>${esc(o.name)}</b> <span class="muted small">${t("igraš")} ${o.color === "w" ? t("z belimi") : t("s črnimi")}</span>`
   $("op-info").innerHTML = `
-    <div class="game-title">${esc(o.name)} <span class="muted small">${esc(o.eco)} · ${t("igraš")} ${o.color === "w" ? t("z belimi") : t("s črnimi")}</span></div>
     <p class="small">${esc(t(o.summary))}</p>
     <details class="ideas"><summary>${t("Glavne ideje")}</summary><ul>${o.ideas.map((x) => `<li>${esc(t(x))}</li>`).join("")}</ul></details>`
 }
@@ -384,6 +428,7 @@ $("op-list").addEventListener("click", (e) => {
   const b = e.target.closest("[data-op]")
   if (b) startLearn(OPENINGS.find((o) => o.id === b.dataset.op), 0)
 })
+$("op-back").onclick = showHome
 $("op-lines").addEventListener("click", (e) => {
   const li = e.target.closest("[data-line]")
   if (li) { startLearn(st.opening, +li.dataset.line); closeSide("otvoritve") }
@@ -413,7 +458,7 @@ $("op-hint").onclick = () => {
 }
 
 document.addEventListener("keydown", (e) => {
-  if ($("view-otvoritve").hidden || e.target.matches("input, textarea, select")) return
+  if ($("view-otvoritve").hidden || $("op-detail").hidden || e.target.matches("input, textarea, select")) return
   if (e.key === "ArrowLeft") { learnGo(st.ply - 1); e.preventDefault() }
   else if (e.key === "ArrowRight") { learnGo(st.ply + 1); e.preventDefault() }
 })

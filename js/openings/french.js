@@ -3,6 +3,7 @@ export default {
   name: "French Defense",
   color: "b",
   eco: "C00–C19",
+  intro: "e4 e6",
   summary: "Proti 1.e4 igraš 1...e6 in nato d5. Belemu prepustiš prostor, nato pa njegov center napadeš s c5 in f6.",
   ideas: [
     "Udarec c5 je skoraj vedno pravilen: napade temelj verige na d4.",

@@ -4,6 +4,7 @@ import { readFileSync, readdirSync } from "node:fs"
 import { EN } from "../js/i18n-en.js"
 import { translate } from "../js/i18n.js"
 import { OPENINGS } from "../js/openings/index.js"
+import { ENDGAMES } from "../js/endgames.js"
 
 const ROOT = new URL("../", import.meta.url)
 const read = (p) => readFileSync(new URL(p, ROOT), "utf8")
@@ -31,6 +32,11 @@ test("statično besedilo v index.html ima angleški prevod", () => {
 test("razlage otvoritev imajo prevod", () => {
   const texts = OPENINGS.flatMap((o) => [o.summary, ...o.ideas, ...o.lines.map((l) => l.name).filter((n) => /[čšž]| in | proti /i.test(n)), ...o.lines.flatMap((l) => Object.values(l.notes))])
   assert.deepEqual(texts.filter((s) => !(s in EN)), [])
+})
+
+test("razlage končnic imajo prevod", () => {
+  assert.deepEqual(ENDGAMES.map((e) => e.idea).filter((s) => !(s in EN)), [])
+  assert.ok("Viseče figure" in EN)   // edina tema taktike s slovenskim imenom
 })
 
 test("prevodi ohranijo vsa mesta {n}", () => {

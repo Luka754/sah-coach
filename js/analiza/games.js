@@ -52,7 +52,12 @@ function recordOld() {
 }
 
 // Najnovejša še neanalizirana partija z vsaj 8 potezami. "load", če partij še ni.
-export const nextGame = () => (state.games.length ? state.games.find((g) => !hasAnalysis(g.url) && /\s8\. /.test(g.pgn)) || null : localStorage.getItem("chesscom-user") ? null : "load")
+const pending = (g) => !hasAnalysis(g.url) && /\s8\. /.test(g.pgn)
+export const nextGame = () => (state.games.length ? state.games.find(pending) || null : localStorage.getItem("chesscom-user") ? null : "load")
+// Partije izbranega filtra, ki še čakajo na analizo.
+const shown = () => state.games.filter((g) => state.filter === "all" || g.timeClass === state.filter)
+export const pendingShown = () => shown().filter(pending)
+export const BATCH_MAX = 10
 export const openGame = (g) => loadGame(g.pgn, g)
 
 if (savedUser) $("user-form").requestSubmit()
@@ -66,7 +71,12 @@ $("filters").addEventListener("click", (e) => {
 })
 
 export function renderGames() {
-  const list = state.games.filter((g) => state.filter === "all" || g.timeClass === state.filter).slice(0, 40)
+  const list = shown().slice(0, 40)
+  if (!state.batching) {
+    const n = Math.min(BATCH_MAX, pendingShown().length)
+    $("btn-batch").hidden = !n
+    $("btn-batch").textContent = t("Analiziraj več partij ({0})", n)
+  }
   const resTxt = { win: "Win", loss: "Loss", draw: "Draw" }
   $("games-list").innerHTML = list.map((g) => {
     const cached = hasAnalysis(g.url) ? `<span class="badge-done" title="${t("Že analizirano")}">✓</span>` : ""
@@ -112,7 +122,7 @@ function hashStr(s) {
 }
 
 // Vrže napako, če PGN ni berljiv ali je brez potez. source: "robot" | "sample" za partije, ki ne štejejo v napredek.
-function parseGame(pgn, { url, youColor, source }) {
+export function parseGame(pgn, { url, youColor, source }) {
   const c = new Chess()
   try { c.loadPgn(pgn) } catch (err) { throw new Error(t("PGN-ja ni bilo mogoče prebrati: {0}", err.message)) }
   const headers = c.getHeaders()

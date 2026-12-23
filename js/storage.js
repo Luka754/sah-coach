@@ -115,7 +115,7 @@ export function usage(store = localStorage) {
 
 // ---------- izvoz in uvoz ----------
 // Analize in Lichess poteze se dajo dobiti znova, Lichess token pa je skrivnost, zato jih v datoteki ni.
-const EXPORT_KEYS = ["trener:v1", "trener-dnevnik:v1", "practice:v1", "robot:v1", "explorer:v1", "napake:v1", "napredek:v1", "dnevi:v1", "rating:v1"]
+const EXPORT_KEYS = ["trener:v1", "trener-dnevnik:v1", "practice:v1", "robot:v1", "explorer:v1", "napake:v1", "napredek:v1", "dnevi:v1", "rating:v1", "koncnice:v1", "taktika:v1"]
 const EXPORT_STRINGS = ["chesscom-user", "jezik", "zvok"]
 
 export function exportData(store = localStorage) {

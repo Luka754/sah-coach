@@ -11,6 +11,7 @@ export const state = {
   orientation: "w",
   gen: 0,             // za preklic analize
   analysing: false,
+  batching: false,    // teče analiza več partij (batch.js)
   variation: null,    // trenutna veja: { basePly, moves, fens, kind }
   branches: [],       // vse veje te partije
   varIdx: 0,

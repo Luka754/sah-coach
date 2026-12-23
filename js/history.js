@@ -4,13 +4,14 @@ import { storyOf } from "./explain.js"
 import { tasksOf } from "./fix-store.js"
 import { dayKey } from "./progress.js"
 import { loadJson, saveJson } from "./storage.js"
+import { timeGroups } from "./clock.js"
 import { t } from "./i18n.js"
 
 export const HISTORY_KEY = "napredek:v1"   // { "<url partije>": povzetek }
 export const DAYS_KEY = "dnevi:v1"         // ["2026-01-31", …] dnevi, ko si kaj vadil ali analiziral
 export const NEEDED = 5                    // toliko partij rabimo, da šibke točke kaj povedo
 const MAX_GAMES = 100
-export const SUMMARY = 3                   // povečaj, ko se spremeni izračun: povzetki se iz shranjenih analiz naredijo znova
+export const SUMMARY = 4                   // povečaj, ko se spremeni izračun: povzetki se iz shranjenih analiz naredijo znova
 
 // Vzrok napake iz moveStory -> ime in nasvet.
 export const causeText = (cause) => ({
@@ -50,6 +51,7 @@ export function summarize(game, report) {
       return [p, { acc: combineAccuracy(list), moves: list.length, lost: lost(list) }]
     })),
     mistakes: tasksOf(game, report, ["mistake", "blunder"]).map((x) => ({ ...x, cause: storyOf(game, report, x.ply).cause, drop: Math.round(report.moves[x.ply].drop) })),
+    time: timeGroups(game, report, color),
   }
 }
 
@@ -89,6 +91,44 @@ export function phaseStats(games) {
     const moves = list.reduce((s, p) => s + p.moves, 0)
     return { phase, moves, acc: moves ? list.reduce((s, p) => s + p.acc * p.moves, 0) / moves : null, perMove: moves ? list.reduce((s, p) => s + p.lost, 0) / moves : 0 }
   })
+}
+
+// Napake glede na porabljen čas: { games, groups: { fast, low, normal } }, vsaka skupina { n, bad, rate }.
+// rate je null, dokler je potez premalo za primerjavo. Starejši povzetki nimajo podatka time.
+const MIN_MOVES = 20
+export function timeStats(games) {
+  const list = games.map((g) => g.time).filter(Boolean)
+  const groups = Object.fromEntries(["fast", "low", "normal"].map((k) => {
+    const n = list.reduce((s, x) => s + x[k].n, 0), bad = list.reduce((s, x) => s + x[k].bad, 0)
+    return [k, { n, bad, rate: n >= MIN_MOVES ? (100 * bad) / n : null }]
+  }))
+  return { games: list.length, groups }
+}
+
+// Napak na partijo za vsak vzrok.
+const rates = (games) => Object.fromEntries(weakSpots(games).map((w) => [w.cause, w.n / games.length]))
+
+// Primerja zadnje partije (do 10) z enako mnogo prejšnjimi. games so po datumu.
+// Vrne { missing } ali { size, acc, better, worse }: natančnost ter vzrok, ki se je najbolj izboljšal oziroma poslabšal.
+const TREND_SIZE = 10, SAME_ACC = 2, SAME_RATE = 0.3   // manjše razlike so naključje
+export function trend(games) {
+  if (games.length < 2 * NEEDED) return { missing: 2 * NEEDED - games.length }
+  const size = Math.min(TREND_SIZE, Math.floor(games.length / 2)), now = games.slice(-size), old = games.slice(-2 * size, -size)
+  const a = mean(known(old)), b = mean(known(now)), ra = rates(old), rb = rates(now)
+  const rows = [...new Set([...Object.keys(ra), ...Object.keys(rb)])].filter((c) => c !== "plan")
+    .map((cause) => ({ cause, before: ra[cause] || 0, now: rb[cause] || 0 })).sort((x, y) => (x.now - x.before) - (y.now - y.before))
+  const first = rows[0], last = rows.at(-1)
+  return { size, acc: a === null || b === null ? null : { before: a, now: b, change: Math.abs(b - a) < SAME_ACC ? 0 : Math.sign(b - a) },
+    better: first && first.before - first.now >= SAME_RATE ? first : null, worse: last && last.now - last.before >= SAME_RATE ? last : null }
+}
+
+// Cilj tedna: najšibkejša točka iz partij pred ponedeljkom (zadnjih 20) in koliko je je v partijah tega tedna.
+// null, če je prejšnjih partij premalo. now = null, če ta teden še ni partij.
+export function weekGoal(games, today = new Date()) {
+  const monday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - ((today.getDay() + 6) % 7)).getTime()
+  const old = games.filter((g) => g.end < monday).slice(-20), week = games.filter((g) => g.end >= monday)
+  const weak = old.length >= NEEDED && weakSpots(old).find((w) => w.cause !== "plan")
+  return weak ? { cause: weak.cause, before: weak.n / old.length, now: week.length ? rates(week)[weak.cause] || 0 : null, games: week.length } : null
 }
 
 const tally = (list) => ({ n: list.length, win: list.filter((g) => g.result === "win").length, draw: list.filter((g) => g.result === "draw").length,

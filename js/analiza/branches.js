@@ -1,6 +1,6 @@
 // Veje: vsaka varianta (tvoja ali boljša izbira motorja) ostane zapisana pod potezo v partiji.
 import { Chess } from "../../lib/chess.js"
-import { moveInput } from "../move-input.js"
+import { enablePlay } from "../move-input.js"
 import { $ } from "../util.js"
 import { PUNISH_PLIES } from "../explain.js"
 import { state, inVar, currentFen, evalFor } from "./state.js"
@@ -91,7 +91,7 @@ function showPunishment() {
 }
 
 // ---------- premikanje figur ----------
-board.enableMoveInput(moveInput(() => new Chess(currentFen()), (mv) => { setTimeout(() => playUserMove(mv), 0) }))
+enablePlay(board, () => new Chess(currentFen()), (mv) => { setTimeout(() => playUserMove(mv), 0) })
 
 $("moves").addEventListener("click", (e) => {
   const del = e.target.closest("[data-del-branch]")

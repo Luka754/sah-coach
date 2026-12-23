@@ -3,6 +3,7 @@ export default {
   name: "Italian Game",
   color: "w",
   eco: "C50–C54",
+  intro: "e4 e5 Nf3 Nc6 Bc4",
   summary: "Hitro razviješ figure, bishop na c4 cilja na f7, s c3 in d3 pa počasi pripraviš d4.",
   ideas: [
     "Bishop na c4 pritiska na f7, najšibkejšo točko pri črnem.",

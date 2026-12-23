@@ -60,12 +60,14 @@ test("skrajša variante, bere pokvarjen JSON in briše samo analize", () => {
 
 test("izvoz in uvoz preneseta napredek, brez tokena in analiz", () => {
   const a = new FakeStorage(), b = new FakeStorage()
-  a.setItem("trener:v1", '{"kid:london":{"box":3}}'); a.setItem("chesscom-user", "ana"); a.setItem("lichess-token", "skrivnost"); put(a, "x", 1)
+  a.setItem("trener:v1", '{"kid:london":{"box":3}}'); a.setItem("koncnice:v1", '{"mate-kq":{"box":1,"due":5}}'); a.setItem("taktika:v1", '{"rating":900,"seen":["1tfF2"]}'); a.setItem("chesscom-user", "ana"); a.setItem("lichess-token", "skrivnost"); put(a, "x", 1)
   const text = exportData(a)
   assert.ok(!text.includes("skrivnost") && !text.includes(ANALYSIS_PREFIX))
   b.setItem("robot:v1", '{"stats":{}}'); b.setItem("lichess-token", "moj"); put(b, "y", 1)
   assert.equal(importData(text, b), null)
   assert.deepEqual(loadJson("trener:v1", null, b), { "kid:london": { box: 3 } })
+  assert.deepEqual(loadJson("koncnice:v1", null, b), { "mate-kq": { box: 1, due: 5 } })
+  assert.equal(b.getItem("taktika:v1"), a.getItem("taktika:v1"))
   assert.equal(b.getItem("robot:v1"), null)
   assert.equal(b.getItem("lichess-token"), "moj")
   assert.ok(hasAnalysis("y", b))
